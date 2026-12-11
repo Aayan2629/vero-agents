@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import random
 import re
 import shutil
@@ -15,6 +16,7 @@ from .data import list_listings, load_listing, next_id, save_listing
 from .paths import DEV, INBOX, PRIVATE, ROOT, RUNS, TEST
 from .schemas import Comparable, Listing
 from .tools.geo import geocode
+from .tools.microburbs import fetch_comparables, microburbs_name
 from .trace import find_trace, load
 from .ui import GOLD, console, header, replay as replay_ui, simple_table
 
@@ -66,8 +68,11 @@ def add_listing(file: str = typer.Option(None, help="Import a listing JSON inste
         seen = typer.prompt("Date seen", default=date.today().isoformat())
         ad_text = _read_block("Ad text")
         comps = []
-        console.print("\n[bold]Similar ads[/] [grey62]Same area, ideally same type and bedrooms. Add 5 to 12 if you can.[/]")
-        while typer.confirm("Add a similar ad?", default=not comps):
+        if not microburbs_name(suburb) or not os.environ.get("MICROBURBS_KEY"):
+            why = "isn't in Microburbs' area" if not microburbs_name(suburb) else "has no MICROBURBS_KEY in .env"
+            console.print(f"\n[bold]Similar ads[/] [grey62]This listing {why}, so type them in. Same area, ideally "
+                          "same type and bedrooms. Add 5 to 12 if you can.[/]")
+        while not (microburbs_name(suburb) and os.environ.get("MICROBURBS_KEY")) and typer.confirm("Add a similar ad?", default=not comps):
             comps.append(Comparable(
                 address=typer.prompt("  Address"),
                 rent_weekly=typer.prompt("  Weekly rent ($)", type=int),
@@ -100,10 +105,45 @@ def add_listing(file: str = typer.Option(None, help="Import a listing JSON inste
                 listing.lat, listing.lng = float(m[1]), float(m[2])
         if listing.lat is None:
             console.print("[yellow]No map position saved. Walk-time checks will say 'can't tell' until lat/lng is added.[/]")
+    if not listing.comparables:
+        _pull_comps(listing)
     PRIVATE.mkdir(exist_ok=True)
     (PRIVATE / f"{listing.id}-original.txt").write_text(listing.ad_text + "\n")
     path = save_listing(listing, "inbox")
     console.print(f"\n[bold {GOLD}]Saved {listing.id}[/] → {path.relative_to(ROOT)}")
+
+
+def _pull_comps(listing: Listing, refresh: bool = False) -> bool:
+    """Fill listing.comparables from Microburbs. Says why when it can't."""
+    with console.status(f"Getting similar ads in {listing.suburb} from Microburbs..."):
+        r = fetch_comparables(listing, refresh)
+    if not r.ok:
+        console.print(f"[yellow]No similar ads from Microburbs: {r.reason}.[/]")
+        return False
+    comps = r.value["comparables"]
+    listing.comparables, listing.comparables_as_of = comps, r.value["as_of"]
+    like = sum(1 for c in comps if c.type == listing.type)
+    console.print(f"Similar ads: [bold]{len(comps)}[/] {listing.beds}-bed ads in {listing.suburb} "
+                  f"({like} also a {listing.type}), out of {r.value['suburb_ads']} rental ads. "
+                  f"[grey62]Microburbs snapshot up to {r.value['as_of']}.[/]")
+    if like < 5:
+        console.print("[grey62]Fewer than 5 like-for-like: the reviewer should refuse a rent verdict here (rule R2). "
+                      "That's a useful test case, keep it.[/]")
+    return True
+
+
+@app.command()
+def comps(listing_id: str, refresh: bool = typer.Option(False, help="Ask Microburbs again instead of using today's cache")):
+    """Pull (or re-pull) a listing's similar ads from Microburbs and save them into the listing."""
+    split_name, l = load_listing(listing_id)
+    if split_name == "test":
+        raise typer.Exit(console.print("[red]Test listings are frozen. Their similar ads were saved when collected.[/]") or 1)
+    header(f"{l.id} · {l.beds}-bed {l.type}, {l.suburb}", "Similar ads from Microburbs")
+    if _pull_comps(l, refresh):
+        save_listing(l, split_name)
+        rows = [[c.address, f"${c.rent_weekly}", c.type, c.seen or "no date", f"{c.distance_m} m" if c.distance_m is not None else "?",
+                 c.parking if c.parking is not None else "?"] for c in l.comparables[:12]]
+        simple_table("Nearest 12", ["Address", "Rent/wk", "Type", "Listed", "Away", "Parking"], rows)
 
 
 @app.command()
@@ -157,7 +197,7 @@ def _summary(name: str, v) -> str:
         return f"${v['median']}/wk median (middle half ${v['p25']} to ${v['p75']}), {v['bonds']} bonds"
     if name == "find_comparables":
         ok = sum(1 for c in v if c["same_type_and_beds"] and not c["too_old"] and not c["furnished"] and not c["short_stay"])
-        return f"{len(v)} saved, {ok} like-for-like"
+        return f"{len(v)} similar ads, {ok} like-for-like and under 60 days"
     if name == "rent_gap":
         return f"{v['gap_pct']:+}% vs ${v['median']} middle of {v['n']} ads"
     if name.startswith("walk_time"):

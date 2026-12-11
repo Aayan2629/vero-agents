@@ -1,7 +1,10 @@
 """Similar ads and the rent gap.
 
-Day 1: similar ads are the ones saved with each listing when it was collected (Listing.comparables).
-Open question: whether to pull them live from Microburbs instead (needs Aayan's OK to use the key).
+Similar ads are saved with each listing when it is collected (Listing.comparables), pulled from
+Microburbs by `vero add` / `vero comps`, or typed in by hand outside Microburbs' area.
+
+Ad age is counted back from the listing's date, or from the newest ad in the Microburbs snapshot when
+that is older (the feed stops at its snapshot date, so counting from today would age every ad).
 """
 from __future__ import annotations
 
@@ -18,14 +21,18 @@ def find_comparables(listing: Listing) -> ToolResult:
     """Every saved ad with the same type and bedrooms. The rent agent decides which ones really count."""
     if not listing.comparables:
         return missing("No similar ads saved for this listing yet", SOURCE)
-    seen = date.fromisoformat(listing.seen)
+    ref = date.fromisoformat(listing.seen)
+    if listing.comparables_as_of:
+        ref = min(ref, date.fromisoformat(listing.comparables_as_of))
     rows = []
     for c in listing.comparables:
-        age = (seen - date.fromisoformat(c.seen)).days
+        age = (ref - date.fromisoformat(c.seen)).days if c.seen else None
         rows.append({**c.model_dump(), "age_days": age,
                      "same_type_and_beds": c.type == listing.type and c.beds == listing.beds,
-                     "too_old": age > MAX_AGE_DAYS})
-    return found(rows, SOURCE, listing.seen)
+                     # No date means we can't show it's recent, so it doesn't count (rule R6).
+                     "too_old": age is None or age > MAX_AGE_DAYS})
+    source = listing.comparables[0].source if listing.comparables else SOURCE
+    return found(rows, source, ref.isoformat())
 
 
 def rent_gap(asking: int, rents: list[int]) -> ToolResult:

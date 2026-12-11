@@ -20,6 +20,7 @@ VERO came 3rd at the Microburbs Hackathon. Before 11 December 2026 it already ha
 
 | What | Source | Licence or terms |
 | --- | --- | --- |
+| Similar ads | Microburbs API, hackathon key (City of Sydney only), snapshot to 30 Oct 2026 | Microburbs hackathon terms; ads are saved with each listing, the key is not shared |
 | Agreed rents | NSW Fair Trading rental bond lodgements | CC BY |
 | Places | Overture Maps, release 2026-10-21 | CDLA Permissive 2.0, includes OpenStreetMap (ODbL) |
 | Development applications | NSW Planning Portal Online DA data | Open data |

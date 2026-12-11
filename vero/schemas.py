@@ -9,16 +9,22 @@ HomeType = Literal["unit", "house", "townhouse", "studio"]
 
 
 class Comparable(BaseModel):
-    """One similar ad, saved with the listing when it was collected."""
+    """One similar ad, saved with the listing when it was collected (typed in, or pulled from Microburbs)."""
     address: str
     rent_weekly: int
     beds: int
     type: HomeType
-    seen: str = Field(description="Date the ad was seen, YYYY-MM-DD")
+    seen: str | None = Field(None, description="Date the ad was listed or seen, YYYY-MM-DD. None if the source doesn't say")
     distance_m: int | None = None
     furnished: bool = False
     short_stay: bool = False
     notes: str = ""
+    baths: int | None = None
+    parking: int | None = None
+    lat: float | None = None
+    lng: float | None = None
+    gnaf: str | None = None
+    source: str = "Typed in from the ad"
 
 
 class Listing(BaseModel):
@@ -37,6 +43,7 @@ class Listing(BaseModel):
     lat: float | None = None
     lng: float | None = None
     comparables: list[Comparable] = []
+    comparables_as_of: str | None = Field(None, description="Newest ad date in the similar-ads snapshot, when it came from a feed")
     rewritten: bool = Field(False, description="True once ad_text is our own wording, safe to publish")
 
 

@@ -45,3 +45,33 @@ def test_walk_time_needs_a_position():
 def test_geo_helpers():
     assert 1100 < metres(-33.8975, 151.1790, -33.8880, 151.1745) < 1200   # roughly Newtown to Macdonaldtown
     assert walk_estimate_min(800) == 13
+
+
+def test_microburbs_offline(monkeypatch):
+    """The Microburbs tool, with the feed faked so the test needs no key or internet."""
+    from vero.schemas import Listing
+    from vero.tools import microburbs as mb
+    assert mb.microburbs_name("glebe") == "Glebe (NSW)"
+    assert mb.microburbs_name("Newtown") is None
+    ads = [
+        {"address": {"street": "Unit 1, 10 Test St"}, "attributes": {"bedrooms": 1, "bathrooms": 1}, "price": 700,
+         "property_type": "Unit", "property_type_raw": "apartment", "listing_date": "2026-10-20",
+         "coordinates": {"latitude": -33.8830, "longitude": 151.2110}},
+        {"address": {"street": "2 Test St"}, "attributes": {"bedrooms": 1}, "price": 650,
+         "property_type": "Unit", "property_type_raw": "Studio", "listing_date": None},
+        {"address": {"street": "3 Test St"}, "attributes": {"bedrooms": 2}, "price": 900, "property_type": "Unit"},
+        {"address": {"street": "Unit 5, 120 Albion Street"}, "attributes": {"bedrooms": 1}, "price": 780, "property_type": "Unit"},
+    ]
+    monkeypatch.setenv("MICROBURBS_KEY", "fake")
+    monkeypatch.setattr(mb, "rentals_in", lambda suburb, refresh=False: ads)
+    l = Listing(id="T1", address="5/120 Albion Street", suburb="Surry Hills", postcode="2010", type="unit", beds=1,
+                rent_weekly=780, seen="2026-12-12", ad_text="x", lat=-33.8823, lng=151.2109)
+    r = mb.fetch_comparables(l)
+    comps = r.value["comparables"]
+    assert [c.address for c in comps] == ["Unit 1, 10 Test St", "2 Test St"]   # 2-bed and the home itself left out
+    assert comps[0].distance_m and comps[1].type == "studio" and r.value["as_of"] == "2026-10-20"
+    l.comparables, l.comparables_as_of = comps, r.value["as_of"]
+    rows = find_comparables(l).value
+    assert rows[0]["age_days"] == 0 and not rows[0]["too_old"]   # aged from the snapshot date, not today
+    assert rows[1]["too_old"]                                     # no date, so it can't count
+    assert not mb.fetch_comparables(l.model_copy(update={"suburb": "Newtown"})).ok
