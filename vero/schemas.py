@@ -44,6 +44,7 @@ class Listing(BaseModel):
     lng: float | None = None
     comparables: list[Comparable] = []
     comparables_as_of: str | None = Field(None, description="Newest ad date in the similar-ads snapshot, when it came from a feed")
+    source_url: str | None = Field(None, description="Where the ad was collected from")
     rewritten: bool = Field(False, description="True once ad_text is our own wording, safe to publish")
 
 
