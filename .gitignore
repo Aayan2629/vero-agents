@@ -1,0 +1,11 @@
+.env
+.venv/
+__pycache__/
+*.egg-info/
+.cache/
+.DS_Store
+# Real listing text stays off GitHub. Ship rewritten versions instead (see README).
+data/private/
+data/inbox/*.json
+data/dev/*.json
+data/test/*.json
