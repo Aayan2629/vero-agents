@@ -10,6 +10,7 @@ from datetime import date
 
 import typer
 from dotenv import load_dotenv
+from rich.prompt import Prompt
 
 from . import tools
 from .data import list_listings, load_listing, next_id, save_listing
@@ -24,6 +25,13 @@ load_dotenv(ROOT / ".env")
 app = typer.Typer(help="VERO Agents: three AI agents that fact-check Sydney rental ads.", no_args_is_help=True,
                   add_completion=False, rich_markup_mode="rich")
 TYPES = ["unit", "house", "townhouse", "studio"]
+
+
+def _clean_suburb(text: str) -> str:
+    """'glebe nsw 2037' -> 'Glebe'. People paste the suburb line straight from the ad."""
+    s = re.sub(r"[,\s]+(nsw|new south wales)\b.*$", "", text.strip(), flags=re.I)
+    s = re.sub(r"\s+\d{4}$", "", s).strip()
+    return s.title() if s.islower() or s.isupper() else s
 
 
 def _read_block(prompt: str) -> str:
@@ -58,9 +66,9 @@ def add_listing(file: str = typer.Option(None, help="Import a listing JSON inste
         listing = Listing.model_validate_json(open(file).read())
     else:
         address = typer.prompt("Street address (e.g. 12/40 King St)")
-        suburb = typer.prompt("Suburb")
-        postcode = typer.prompt("Postcode")
-        home_type = typer.prompt("Type", type=typer.Choice(TYPES), default="unit")
+        suburb = _clean_suburb(typer.prompt("Suburb"))
+        postcode = typer.prompt("Postcode").strip()
+        home_type = Prompt.ask("Type", choices=TYPES, default="unit", console=console)
         beds = typer.prompt("Bedrooms", type=int)
         baths = typer.prompt("Bathrooms", type=int, default=1)
         parking = typer.prompt("Parking spaces", type=int, default=0)
@@ -77,7 +85,7 @@ def add_listing(file: str = typer.Option(None, help="Import a listing JSON inste
                 address=typer.prompt("  Address"),
                 rent_weekly=typer.prompt("  Weekly rent ($)", type=int),
                 beds=typer.prompt("  Bedrooms", type=int, default=beds),
-                type=typer.prompt("  Type", type=typer.Choice(TYPES), default=home_type),
+                type=Prompt.ask("  Type", choices=TYPES, default=home_type, console=console),
                 seen=typer.prompt("  Date listed or seen", default=seen),
                 furnished=typer.confirm("  Furnished?", default=False),
                 short_stay=typer.confirm("  Short stay (under 6 months)?", default=False),
@@ -87,17 +95,19 @@ def add_listing(file: str = typer.Option(None, help="Import a listing JSON inste
                           ad_text=ad_text, comparables=comps)
     if listing.lat is None:
         with console.status("Finding it on the map (OpenStreetMap)..."):
+            failed = False
             try:
                 pos = geocode(f"{listing.address}, {listing.suburb} {listing.state} {listing.postcode}")
             except Exception as e:  # network trouble shouldn't lose the typing
-                pos = None
+                pos, failed = None, True
                 console.print(f"[yellow]Map lookup failed: {e}[/]")
         if pos and pos["exact"]:
             listing.lat, listing.lng = pos["lat"], pos["lng"]
             console.print(f"Map position: {listing.lat:.5f}, {listing.lng:.5f}  "
                           f"[grey62]check: https://www.openstreetmap.org/?mlat={listing.lat}&mlon={listing.lng}#map=18/{listing.lat}/{listing.lng}[/]")
         elif not file:
-            why = "only the street matched, not the house number" if pos else "the address wasn't found"
+            why = ("the map service didn't answer" if failed else
+                   "only the street matched, not the house number" if pos else "the address wasn't found")
             console.print(f"[yellow]The map lookup is unsure ({why}). Walk times would be wrong.[/]")
             typed = typer.prompt("Paste the position from Google Maps as 'lat, lng' (right-click the home), or leave blank",
                                  default="", show_default=False)

@@ -8,6 +8,7 @@ eval run sees exactly the same similar ads and judges can replay without a key.
 from __future__ import annotations
 
 import os
+import re
 import time
 from datetime import date
 from urllib.parse import quote
@@ -42,7 +43,7 @@ def _base(key: str) -> str:
 
 def microburbs_name(suburb: str) -> str | None:
     """'glebe' -> 'Glebe (NSW)'. None when the hackathon key doesn't cover the suburb."""
-    s = suburb.strip().lower()
+    s = re.sub(r"[,\s]+(nsw|new south wales)\b.*$", "", suburb.strip().lower())
     for name in COVERED:
         if s in (name.lower(), name.split(" (")[0].lower()):
             return name
