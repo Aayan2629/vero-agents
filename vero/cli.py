@@ -13,7 +13,7 @@ import typer
 from dotenv import load_dotenv
 from rich.prompt import Prompt
 
-from . import tools
+from . import llm, tools
 from .data import list_listings, load_listing, next_id, save_listing
 from .paths import DEV, INBOX, PRIVATE, ROOT, RUNS, TEST
 from .schemas import Comparable, Listing
@@ -346,7 +346,7 @@ def check(listing_id: str, single: bool = typer.Option(False, help="Use the sing
     l = _unlocked(listing_id, unlock_test)
     system = "single" if single else "team"
     header(f"{l.id} · {l.beds}-bed {l.type}, {l.suburb} · ${l.rent_weekly}/wk",
-           f"{'Single agent (baseline)' if single else 'Agent team: rent · claims · reviewer'} · {os.environ.get('VERO_MODEL') or 'claude-opus-5-5'}")
+           f"{'Single agent (baseline)' if single else 'Agent team: rent · claims · reviewer'} · {llm.describe()}")
     out = _live_run(listing_id, system, unlock_test)
     console.print()
     report_panel(out["report"], footer=_footer(out["trace"]))
@@ -358,7 +358,7 @@ def compare(listing_id: str, unlock_test: bool = typer.Option(False, help="Allow
     from rich.columns import Columns
     from .ui import report_panel
     l = _unlocked(listing_id, unlock_test)
-    header(f"{l.id} · {l.beds}-bed {l.type}, {l.suburb} · ${l.rent_weekly}/wk", "Agent team vs single agent, same model and evidence")
+    header(f"{l.id} · {l.beds}-bed {l.type}, {l.suburb} · ${l.rent_weekly}/wk", f"Agent team vs single agent · same model and evidence · {llm.describe()}")
     console.rule("[bold]Agent team")
     team_out = _live_run(listing_id, "team", unlock_test)
     console.rule("[bold]Single agent")

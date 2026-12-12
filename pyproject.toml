@@ -5,6 +5,7 @@ description = "Three AI agents that fact-check Sydney rental ads, tested against
 requires-python = ">=3.11"
 dependencies = [
   "anthropic>=0.40",
+  "openai>=1.60",
   "fastapi>=0.110",
   "uvicorn>=0.29",
   "typer>=0.12",
