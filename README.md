@@ -33,14 +33,15 @@ python3 -m venv ~/.venvs/vero-agents && ~/.venvs/vero-agents/bin/pip install -e 
 | `vero add` | Adds a listing step by step and pulls its similar ads from Microburbs | Ready |
 | `vero comps L01` | Pulls a listing's similar ads from Microburbs again (`--refresh` skips today's cache) | Ready |
 | `vero label L01 --by aayan` | Writes the right answer for a listing: rent verdict and each claim, checked by a person | Ready |
-| `vero labels` | How many test listings are labelled, and how often two labellers agreed | Ready |
+| `vero label-web` | The same, on a local page: phrases picked out, walking-route links, one click per answer | Ready |
+| `vero labels` | How many test listings are labelled | Ready |
 | `vero split` | Moves the inbox into 10 dev and 30 test listings, once | Ready |
 | `vero tools L01` | Runs every plain-code tool on a listing | Ready |
 | `vero replay L01` | Plays a saved run | Ready |
-| `vero check L01` | Runs the agent team live (`--single` for the baseline) | Day 3 |
-| `vero compare L01` | Team and single agent side by side | Day 3 |
-| `vero eval --set test --runs 3` | Runs both systems on a whole set | Day 4 |
-| `vero results` | Results table and charts | Day 4 |
+| `vero check L01` | Runs the agent team live (`--single` for the baseline) | Ready |
+| `vero compare L01` | Team and single agent side by side | Ready |
+| `vero eval --set test --runs 3 --unlock-test` | Runs both systems on every test listing, 3 times each; resumes if stopped | Ready |
+| `vero results` | Scores every run against the labels and prints the table | Ready |
 
 ## Layout
 
@@ -70,7 +71,7 @@ runs/           saved runs, so everything replays without a key
 
 ## Labelling (Day 2)
 
-Label all 30 test listings **before any agent runs on them**, and both label the same 10 without looking at each other's answers (`vero labels` reports agreement for the evidence brief). `vero label` shows the ad, the rent facts and the strongest verdict the rules allow, then asks for:
+All 30 test listings were labelled **before any agent ran on them**. One person labelled them (the team is one person), so there is no two-labeller agreement figure; 5 listings will be re-labelled blind a day later as a consistency check. `vero label` shows the ad, the rent facts and the strongest verdict the rules allow, then asks for:
 
 - **Rent verdict:** `fair`, `a_bit_high`, `high`, `low` or `no_verdict`. The rules (VERO's own): under 5 like-for-like ads, no verdict; up to 3% above the middle is fair; `high` needs 8+ ads and more than 8% above; `low` needs 8+ ads and more than 8% below. Override the suggestion when the ad shows the comparison is wrong (a "1-bed" that is really a studio, rooms in a share house).
 - **Claims:** copy each checkable claim word for word, mark it `true`, `false` or `cant_tell`, and say how you checked (Google Maps walking route, Street View, council map).
@@ -78,6 +79,8 @@ Label all 30 test listings **before any agent runs on them**, and both label the
 Labels are saved to `data/labels/<id>.<name>.json`.
 
 **Faster: `vero label-web`.** Opens a local page (http://127.0.0.1:8765) with each test ad's checkable phrases already picked out, a Google Maps walking-route link for each named place, and True / False / Can't tell / Not a claim buttons. The rent verdict starts at what the rules allow. A model picks *which* phrases to show (saved in `data/labels/_phrases.json`); whether each is true is the labeller's own answer from Google Maps, and every label saved from the page says so in its notes. Labels stay out of git because they quote real ads.
+
+**How the 30 labels were made (say this in the evidence brief).** The labeller answered L01, L03 and L04 by hand. Those answers set the rules: "moments", "stroll" or "doorstep" means 5 minutes or less; "walk to", "close to" or a bare place name means 15 or less; a stated number of minutes allows 2 more; vague phrases with no named place are can't tell; parking is not a location claim. For the other 27, Claude pre-filled answers with those rules from OpenStreetMap walking times (`vero/label_draft.py`), and the labeller reviewed and saved each listing on the page. Every such label says so in its notes. Because the drafts use the same walk-time tool the agents get as evidence, agreement with the labels partly measures "follows the labeller's rules", not fully independent accuracy.
 
 ## The agents (Day 3)
 
@@ -103,5 +106,24 @@ The terminal header shows which model ran. Real runs stay out of git (`runs/L*`)
 **Named places.** When an ad names a place ("stroll to Central Station", "moments from Hyde Park"), one shared model call lists the names (cached per ad, counted for neither system), then code finds each one: stations from the OpenStreetMap list, shops and venues from Overture, and anything else from OpenStreetMap Nominatim within about 3 km, measured to the nearest edge of a park or street, not its centre. The name must match, so "Chin Chin" never becomes a different restaurant. Both systems get these walks as the `walk_to_named` evidence entry. Without a number, the agents read "moments" or "stroll" as about 5 minutes and "walk to" as about 15.
 
 **Station walks** use OpenStreetMap's current station list (`data/stations-sydney.json`, from `scripts/fetch_stations.py`), because the Overture places file had closed and mislabelled stations (it put a "Chatswood" station in the CBD).
+
+## Scoring and results (Day 4)
+
+`vero eval --set test --runs 3 --unlock-test` runs the team and the single agent on all 30 test listings, three times each (180 runs), and saves each report to `runs/eval/test/` (kept out of git). It refuses to start until every test listing has a label, picks up where it stopped, and waits and retries on rate limits.
+
+`vero results` scores every saved run against the labels (`vero/score.py`) and saves the numbers to `results/summary-test.json`:
+
+| Measure | Meaning |
+|---|---|
+| Rent verdict right | Same verdict as the label |
+| Rent verdict too strong | Said high, low or a bit high when the label is fair or no verdict |
+| Claims right (all checked claims) | Over every labelled claim; a claim the system didn't mention counts as can't tell |
+| Claims right (ones it judged) | Only the labelled claims the system mentioned |
+| Sure when the answer is "can't tell" | Said true or false where the labeller couldn't settle it: the overclaiming the reviewer exists to stop |
+| True/false the wrong way round | Said true when the label is false, or the reverse |
+| Same rent verdict every run | Consistency across the three runs |
+| Calls, tokens, seconds per listing | The cost of the extra agents |
+
+A system's claim is matched to a labelled claim by the same words (exact, one inside the other, or at least half the words shared).
 
 See `DISCLOSURE.md` for what existed before the hackathon.
