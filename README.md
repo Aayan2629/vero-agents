@@ -32,6 +32,8 @@ python3 -m venv ~/.venvs/vero-agents && ~/.venvs/vero-agents/bin/pip install -e 
 | `vero listings` | Counts listings in each folder (test stays closed) | Ready |
 | `vero add` | Adds a listing step by step and pulls its similar ads from Microburbs | Ready |
 | `vero comps L01` | Pulls a listing's similar ads from Microburbs again (`--refresh` skips today's cache) | Ready |
+| `vero label L01 --by aayan` | Writes the right answer for a listing: rent verdict and each claim, checked by a person | Ready |
+| `vero labels` | How many test listings are labelled, and how often two labellers agreed | Ready |
 | `vero split` | Moves the inbox into 10 dev and 30 test listings, once | Ready |
 | `vero tools L01` | Runs every plain-code tool on a listing | Ready |
 | `vero replay L01` | Plays a saved run | Ready |
@@ -58,6 +60,15 @@ runs/           saved runs, so everything replays without a key
 3. Real ad text never goes on GitHub. `data/inbox`, `data/dev`, `data/test` and `data/private` are git-ignored until listings are rewritten in our own words.
 4. API keys live in `.env` only.
 
+## Labelling (Day 2)
+
+Label all 30 test listings **before any agent runs on them**, and both label the same 10 without looking at each other's answers (`vero labels` reports agreement for the evidence brief). `vero label` shows the ad, the rent facts and the strongest verdict the rules allow, then asks for:
+
+- **Rent verdict:** `fair`, `a_bit_high`, `high`, `low` or `no_verdict`. The rules (VERO's own): under 5 like-for-like ads, no verdict; up to 3% above the middle is fair; `high` needs 8+ ads and more than 8% above; `low` needs 8+ ads and more than 8% below. Override the suggestion when the ad shows the comparison is wrong (a "1-bed" that is really a studio, rooms in a share house).
+- **Claims:** copy each checkable claim word for word, mark it `true`, `false` or `cant_tell`, and say how you checked (Google Maps walking route, Street View, council map).
+
+Labels are saved to `data/labels/<id>.<name>.json`.
+
 ## Open questions
 
 ## Similar ads (Microburbs)
@@ -67,6 +78,15 @@ runs/           saved runs, so everything replays without a key
 - **Only the City of Sydney's 29 suburbs.** The hackathon key covers Surry Hills, Redfern, Glebe, Pyrmont, Zetland, Waterloo, Darlinghurst, Potts Point and the rest (list in `vero/tools/microburbs.py`). Collect the 40 listings there. Outside that area, `vero add` asks you to type similar ads in.
 - **The feed stops at its snapshot date (30 Oct 2026 for now).** Ad age for rule R6 counts back from that date, not from today, otherwise every ad would look too old. Ads with no date never count.
 - **Advertised rents, not signed leases.** Agreed (bond) rents stay a guide only (R5).
+
+## Labelling (Day 2)
+
+Label all 30 test listings **before any agent runs on them**, and both label the same 10 without looking at each other's answers (`vero labels` reports agreement for the evidence brief). `vero label` shows the ad, the rent facts and the strongest verdict the rules allow, then asks for:
+
+- **Rent verdict:** `fair`, `a_bit_high`, `high`, `low` or `no_verdict`. The rules (VERO's own): under 5 like-for-like ads, no verdict; up to 3% above the middle is fair; `high` needs 8+ ads and more than 8% above; `low` needs 8+ ads and more than 8% below. Override the suggestion when the ad shows the comparison is wrong (a "1-bed" that is really a studio, rooms in a share house).
+- **Claims:** copy each checkable claim word for word, mark it `true`, `false` or `cant_tell`, and say how you checked (Google Maps walking route, Street View, council map).
+
+Labels are saved to `data/labels/<id>.<name>.json`.
 
 ## Open questions
 

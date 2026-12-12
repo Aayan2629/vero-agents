@@ -75,3 +75,15 @@ def test_microburbs_offline(monkeypatch):
     assert rows[0]["age_days"] == 0 and not rows[0]["too_old"]   # aged from the snapshot date, not today
     assert rows[1]["too_old"]                                     # no date, so it can't count
     assert not mb.fetch_comparables(l.model_copy(update={"suburb": "Newtown"})).ok
+
+
+def test_rent_rules():
+    """R2 to R4 with VERO's thresholds."""
+    from vero.rules import rent_verdict
+    assert rent_verdict(4, 30.0) == "no_verdict"      # R2: under 5 ads
+    assert rent_verdict(6, 30.0) == "a_bit_high"      # R3: 5-7 ads caps it
+    assert rent_verdict(8, 8.5) == "high"             # R4: 8+ ads and over 8%
+    assert rent_verdict(20, 8.0) == "a_bit_high"
+    assert rent_verdict(20, 3.0) == "fair"
+    assert rent_verdict(20, -9.0) == "low"
+    assert rent_verdict(6, -20.0) == "fair"           # too few ads to call it low

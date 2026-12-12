@@ -18,6 +18,8 @@ from .paths import DEV, INBOX, PRIVATE, ROOT, RUNS, TEST
 from .schemas import Comparable, Listing
 from .tools.geo import geocode
 from .tools.microburbs import fetch_comparables, microburbs_name
+from .labels import ClaimLabel, Label, all_labels, label_path, save_label
+from .rules import VERDICTS, rent_facts
 from .trace import find_trace, load
 from .ui import GOLD, console, header, replay as replay_ui, simple_table
 
@@ -202,6 +204,66 @@ def run_tools(listing_id: str, unlock_test: bool = typer.Option(False, help="All
     simple_table("Tool results", ["Tool", "Result", "Source"], rows)
 
 
+@app.command()
+def label(listing_id: str, by: str = typer.Option(..., "--by", help="Your name, e.g. aayan. Two people label the same 10 to check agreement"),
+          redo: bool = typer.Option(False, help="Overwrite your earlier label")):
+    """Write the right answer for one listing: the rent verdict and each claim in the ad. [Day 2]
+
+    Do this BEFORE any agent runs on the listing. Check claims yourself (Google Maps walking times,
+    council maps, Street View). The tool results shown are a starting point, not the answer."""
+    split_name, l = load_listing(listing_id)
+    by = by.strip().lower()
+    if label_path(l.id, by).exists() and not redo:
+        raise typer.Exit(console.print(f"[yellow]{by} already labelled {l.id}. Use --redo to replace it.[/]") or 1)
+    header(f"Label {l.id} · {l.beds}-bed {l.type}, {l.address}, {l.suburb} · ${l.rent_weekly}/wk", f"{split_name} · labelling as {by}")
+    console.print(l.ad_text, style="grey85", highlight=False)
+    if l.source_url:
+        console.print(f"\n[grey62]Ad: {l.source_url}[/]")
+    f = rent_facts(l)
+    agreed = tools.agreed_rent(l.postcode, l.type, l.beds)
+    console.print(f"\n[bold]Rent facts[/] {f['n']} like-for-like ads"
+                  + (f", middle ${f['median']}, this ad {f['gap_pct']:+}%" if f["median"] else "")
+                  + (f" · agreed rents in {l.postcode}: ${agreed.value['median']} median (guide only)" if agreed.ok else ""))
+    console.print(f"[bold]The rules allow at most:[/] [{GOLD}]{f['rules_allow']}[/]  "
+                  "[grey62](under 5 ads: no_verdict · 5-7: a_bit_high at most · high: 8+ ads and >8% · low: 8+ ads and <-8%)[/]")
+    if l.lat is not None:
+        console.print(f"[grey62]Map: https://www.google.com/maps/search/?api=1&query={l.lat},{l.lng}[/]")
+    verdict = Prompt.ask("\nRent verdict", choices=VERDICTS, default=f["rules_allow"], console=console)
+    basis = typer.prompt("Why (one line)", default=f"{f['n']} like-for-like ads, gap {f['gap_pct']}%" if f["median"] else "fewer than 5 like-for-like ads")
+    claims = []
+    console.print("\n[bold]Claims[/] [grey62]Copy each checkable claim from the ad (walk times, 'quiet', 'close to station', "
+                  "'parking included', 'renovated'...). Leave blank to finish.[/]")
+    while quote := typer.prompt("  Claim (words from the ad)", default="", show_default=False).strip():
+        if " ".join(quote.lower().split()) not in " ".join(l.ad_text.lower().split()):
+            console.print("  [yellow]Those exact words aren't in the ad. Copy them from the text above.[/]")
+            continue
+        truth = Prompt.ask("  True?", choices=["true", "false", "cant_tell"], console=console)
+        how = typer.prompt("  How you checked")
+        claims.append(ClaimLabel(quote=quote, truth=truth, how=how))
+    notes = typer.prompt("Notes (optional)", default="", show_default=False)
+    p = save_label(Label(id=l.id, by=by, rent_verdict=verdict, rent_basis=basis, claims=claims, notes=notes))
+    console.print(f"\n[bold {GOLD}]Saved[/] {p.relative_to(ROOT)} · {len(claims)} claims")
+
+
+@app.command()
+def labels():
+    """How many test listings are labelled, and how often two labellers agreed."""
+    header("Labels", "Goal: all 30 test listings labelled before any agent runs on them")
+    test_ids = sorted(p.stem for p in TEST.glob("*.json"))
+    labs = all_labels()
+    done = [i for i in test_ids if i in labs]
+    console.print(f"Test listings labelled: [bold]{len(done)}[/] of {len(test_ids)}")
+    if missing := [i for i in test_ids if i not in labs]:
+        console.print(f"[grey62]Still to do: {' '.join(missing)}[/]")
+    pairs = [(i, list(v.values())) for i, v in labs.items() if len(v) >= 2]
+    if pairs:
+        same = sum(1 for _, (a, b, *_) in pairs if a.rent_verdict == b.rent_verdict)
+        console.print(f"Double-labelled: {len(pairs)} · rent verdicts agree on {same} of {len(pairs)}")
+        rows = [[i, a.by, a.rent_verdict, b.by, b.rent_verdict, "yes" if a.rent_verdict == b.rent_verdict else "[red]no[/]"]
+                for i, (a, b, *_) in pairs]
+        simple_table("Agreement", ["ID", "Labeller", "Verdict", "Labeller", "Verdict", "Same"], rows)
+
+
 def _summary(name: str, v) -> str:
     if name == "agreed_rent":
         return f"${v['median']}/wk median (middle half ${v['p25']} to ${v['p75']}), {v['bonds']} bonds"
@@ -212,6 +274,15 @@ def _summary(name: str, v) -> str:
         return f"{v['gap_pct']:+}% vs ${v['median']} middle of {v['n']} ads"
     if name.startswith("walk_time"):
         return f"{v['name']}: {v['minutes']} min, {v['metres']} m" + ("" if v["method"].startswith("walking route") else " (estimate)")
+    if name == "nearby_das":
+        return f"{len(v)} within 300 m" + (f", nearest: {v[0]['kinds'][:40]} at {v[0]['address']} ({v[0]['distance_m']} m)" if v else "")
+    if name == "late_night":
+        bits = [f"inside: {', '.join(v['inside'])}" if v["inside"] else "not inside an area",
+                f"{sum(v['nearby'].values())} area(s) within {v['within_m']} m" if v["nearby"] else "",
+                f"{v['main_street_segments_within_100m']} main-street segment(s) within 100 m" if v["main_street_segments_within_100m"] else ""]
+        return "; ".join(b for b in bits if b)
+    if name == "trees":
+        return f"{v['count']} street trees within {v['within_m']} m" + (f" ({', '.join(v['kinds'])}; about {v['median_height_m']} m tall)" if v["count"] else "")
     if isinstance(v, list):
         return f"{len(v)} found"
     return json.dumps(v)[:120]
