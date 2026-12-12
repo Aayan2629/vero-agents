@@ -135,7 +135,7 @@ What it covers best: inner-Sydney suburbs. Walking routes work anywhere; similar
 | Same rent verdict every run | Consistency across the three runs |
 | Calls, tokens, seconds per listing | The cost of the extra agents |
 
-**Two versions of the results.** v1 (`results/summary-test-v1.json`) was measured with a bug: the reviewer model sometimes gave the wrong claim's index, so a downgrade could land on a different claim. The fix (`_claim_for` in `vero/agents/team.py`) makes the reviewer copy the claim's quote and matches on that. It is a bug fix found while checking a new listing, not tuning on the test set; both versions are reported.
+**Two versions of the results.** v1 (`results/summary-test-v1.json`) was measured with a bug: the reviewer model sometimes gave the wrong claim's index, so a downgrade could land on a different claim. The fix (`_claim_for` in `vero/agents/team.py`) makes the reviewer copy the claim's quote and matches on that. It is a bug fix found while checking a new listing, not tuning on the test set; both versions are reported. v3 (`results/summary-test-v3.json`, the current code) adds one change: a claim filed under "other" that names a place the tools measured is sent back to the claims agent with the walk time instead of being cut. It was designed after reading v1's test errors, so it is not cleanly held out; see `docs/EVIDENCE.md`.
 
 A system's claim is matched to a labelled claim by the same words (exact, one inside the other, or at least half the words shared).
 
