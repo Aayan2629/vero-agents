@@ -18,3 +18,4 @@ data/labels/
 runs/eval/
 runs/eval-*.log
 data/try/
+runs/T*
