@@ -76,6 +76,10 @@ def replay(events: list[dict], speed: float = 1.0, sample: bool = False) -> None
     if sample:
         console.print(Panel("SAMPLE: a made-up run that only shows the layout. Real runs come from `vero check`.",
                             style="bold yellow", expand=False))
+    from .showcase import LiveView, pipeline
+    system = next((e["data"].get("system") for e in events if e["action"] == "start" and e.get("data")), "team")
+    pipeline(system)
+    view = LiveView(None, None)
     last_t = 0.0
     for e in events:
         if e["action"] == "report":
@@ -83,7 +87,7 @@ def replay(events: list[dict], speed: float = 1.0, sample: bool = False) -> None
         pause = max(0.0, min(1.5, (e.get("t", 0) - last_t))) / max(speed, 0.1)
         time.sleep(pause)
         last_t = e.get("t", 0)
-        event_line(e)
+        view(e)
     final = next((e for e in reversed(events) if e["action"] == "report"), None)
     if final:
         console.print()
