@@ -113,12 +113,18 @@ def _claude(c, system: str, prompt: str, schema: type[T]) -> tuple[T | None, int
     return r.parsed_output, (r.usage.input_tokens or 0) + (r.usage.output_tokens or 0), r.stop_reason
 
 
-def ask(trace: Trace, agent: str, system: str, prompt: str, schema: type[T], note: str = "") -> T:
-    """One structured call. Logs the time and tokens to the trace."""
-    t0 = time.time()
+def ask_plain(system: str, prompt: str, schema: type[T], who: str = "model") -> tuple[T, int]:
+    """One structured call with no trace. Returns the answer and the tokens used."""
     c = client()
     out, tokens, stop = (_openai if hasattr(c, "responses") else _claude)(c, system, prompt, schema)
     if out is None:
-        raise RuntimeError(f"{agent}: no structured answer (stopped: {stop})")
+        raise RuntimeError(f"{who}: no structured answer (stopped: {stop})")
+    return out, tokens
+
+
+def ask(trace: Trace, agent: str, system: str, prompt: str, schema: type[T], note: str = "") -> T:
+    """One structured call. Logs the time and tokens to the trace."""
+    t0 = time.time()
+    out, tokens = ask_plain(system, prompt, schema, agent)
     trace.log(agent, "call", note, ms=round((time.time() - t0) * 1000), tokens=tokens)
     return out

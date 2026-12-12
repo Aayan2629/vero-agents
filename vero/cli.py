@@ -366,11 +366,16 @@ def compare(listing_id: str, unlock_test: bool = typer.Option(False, help="Allow
     console.print()
     t, s = team_out["report"], single_out["report"]
     rows = [["Rent verdict", t["rent"]["verdict"].replace("_", " "), s["rent"]["verdict"].replace("_", " ")]]
-    s_by = {c["quote"].lower(): c for c in s["claims"]}
+    norm = lambda q: re.sub(r"[^a-z0-9 ]", "", q.lower()).strip()
+    left = list(s["claims"])
     for c in t["claims"]:
-        other = s_by.pop(c["quote"].lower(), None)
+        q = norm(c["quote"])
+        other = next((o for o in left if norm(o["quote"]) == q), None) or \
+            next((o for o in left if q and (q in norm(o["quote"]) or norm(o["quote"]) in q)), None)
+        if other:
+            left.remove(other)
         rows.append([f'"{c["quote"]}"', c["status"].replace("_", " "), other["status"].replace("_", " ") if other else "[grey50]not checked[/]"])
-    for c in s_by.values():
+    for c in left:
         rows.append([f'"{c["quote"]}"', "[grey50]not checked[/]", c["status"].replace("_", " ")])
     simple_table("Where they differ", ["Finding", "Team", "Single agent"],
                  [[a, f"[bold]{b}[/]" if b != c else b, f"[bold]{c}[/]" if b != c else c] for a, b, c in rows])

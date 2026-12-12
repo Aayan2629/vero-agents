@@ -13,6 +13,8 @@ Q = """[out:json][timeout:90];
   nwr["railway"="station"](-34.20,150.60,-33.55,151.35);
   nwr["railway"="halt"](-34.20,150.60,-33.55,151.35);
   nwr["railway"="tram_stop"](-34.20,150.60,-33.55,151.35);
+  nwr["public_transport"="station"]["train"="yes"](-34.20,150.60,-33.55,151.35);
+  nwr["public_transport"="station"]["subway"="yes"](-34.20,150.60,-33.55,151.35);
 );
 out center tags;"""
 r = httpx.post("https://overpass-api.de/api/interpreter", data={"data": Q}, timeout=120,
@@ -21,12 +23,14 @@ r.raise_for_status()
 rows = []
 for e in r.json()["elements"]:
     t = e.get("tags", {})
-    if any(k.startswith(("disused", "abandoned", "historic", "razed")) for k in t) or t.get("usage") == "tourism":
+    # Drop closed stations only. Heritage tags (historic=building etc.) are fine: Central is heritage-listed.
+    if any(k.startswith(("disused:", "abandoned:", "razed:", "was:")) for k in t) or t.get("historic") == "railway_station" \
+            or t.get("usage") == "tourism":
         continue
     if t.get("station") in ("miniature", "funicular") or not t.get("name"):
         continue
     lat, lng = (e["lat"], e["lon"]) if "lat" in e else (e["center"]["lat"], e["center"]["lon"])
-    mode = "light rail" if t.get("railway") == "tram_stop" or t.get("station") == "light_rail" or t.get("light_rail") == "yes" \
+    mode = "train" if t.get("train") == "yes" and t.get("railway") != "tram_stop" else "light rail" if t.get("railway") == "tram_stop" or t.get("station") == "light_rail" or t.get("light_rail") == "yes" \
         else "metro" if t.get("station") == "subway" or "metro" in t.get("network", "").lower() else "train"
     rows.append([t["name"], mode, round(lat, 6), round(lng, 6)])
 rows = sorted({tuple(x) for x in rows})

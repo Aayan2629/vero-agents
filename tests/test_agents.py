@@ -38,13 +38,16 @@ EV = {"walk_time_station": {"ok": True, "value": {"name": "Central (train)", "mi
       "late_night": {"ok": True, "value": {"inside": ["Late Night Management Areas"]}, "source": "s", "as_of": None, "reason": None},
       "trees": {"ok": False, "value": None, "source": "s", "as_of": None, "reason": "timeout"},
       "nearby_das": {"ok": True, "value": [], "source": "s", "as_of": None, "reason": None},
+      "walk_to_named": {"ok": True, "value": [{"asked": "Central Station", "matched": "Central (train station)", "minutes": 9}], "source": "OSM", "as_of": None, "reason": None},
       "listing_parking": {"ok": False, "value": None, "source": "s", "as_of": None, "reason": "not said"}}
 
 
 @pytest.fixture
 def setup(monkeypatch, tmp_path):
-    monkeypatch.setattr(team, "gather", lambda l: EV)
-    monkeypatch.setattr(single, "gather", lambda l: EV)
+    monkeypatch.setattr(team, "gather", lambda l, names=(): EV)
+    monkeypatch.setattr(single, "gather", lambda l, names=(): EV)
+    monkeypatch.setattr(team, "place_names", lambda l: ["Central Station"])
+    monkeypatch.setattr(single, "place_names", lambda l: ["Central Station"])
     monkeypatch.setattr(team, "rent_facts", lambda l: {"n": 6, "median": 800, "gap_pct": 12.5, "rules_allow": "a_bit_high"})
     monkeypatch.setattr(team, "usable_comparables", lambda l: [])
     return tmp_path
@@ -100,3 +103,20 @@ def test_single_agent_has_no_reviewer(setup):
 def test_same_rules_text_for_both_systems():
     from vero.agents import prompts
     assert prompts.RULES in prompts.SINGLE and prompts.RULES in prompts.REVIEWER and prompts.RULES in prompts.CLAIMS
+
+
+def test_named_place_claim_counts_as_evidence(setup):
+    llm.set_client(Fake({
+        "RentDraft": [{"verdict": "a_bit_high", "why": "x", "listing_is_like_for_like": True, "listing_issue": ""}],
+        "ClaimsDraft": [{"claims": [claim("stroll to Central Station", "station_walk", "false", "walking route: 9 min to Central", ["walk_to_named"])]}],
+        "Review": [{"decisions": [{"index": 0, "action": "approve", "rule": "R1", "note": "matches"}]}]}))
+    r = team.run(listing(), folder=setup)["report"]
+    assert r["claims"][0]["status"] == "false"
+
+
+def test_place_matching():
+    from vero.tools.places import _same_name, _station
+    assert _same_name("Hyde Park", "Hyde Park") and _same_name("Central Station", "Central")
+    assert not _same_name("Chin Chin", "Double Chin Eats")
+    assert _station(-33.878, 151.2128, "Central Station")["matched"].startswith("Central (train")
+    assert _station(-33.878, 151.2128, "Hyde Park") is None

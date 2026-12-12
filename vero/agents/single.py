@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from .. import llm
-from ..evidence import gather
+from ..evidence import gather, place_names
 from ..schemas import Listing
 from ..trace import Trace
 from . import prompts
@@ -11,7 +11,7 @@ from .team import ad_block, evidence_block, home, rent_context
 
 
 def run(l: Listing, run_no: int = 1, folder=None) -> dict:
-    ev = gather(l)   # plain-code tools first, so the run's clock measures the agents only
+    ev = gather(l, place_names(l))   # shared evidence first, so the run's clock measures the agents only
     t = Trace(l.id, "single", run_no, **({"folder": folder} if folder else {}))
     t.log("pipeline", "start", data={"id": l.id, "home": home(l), "rent": f"${l.rent_weekly}/wk", "system": "single"})
     facts, ctx = rent_context(l)

@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 
 from .. import llm
-from ..evidence import KIND_TOOLS, for_kind, gather
+from ..evidence import KIND_TOOLS, for_kind, gather, place_names
 from ..rules import rent_facts, usable_comparables
 from ..schemas import Listing
 from ..tools import agreed_rent
@@ -110,7 +110,7 @@ def review(t: Trace, l: Listing, claims: list[dict], ev: dict, final: bool) -> R
 
 
 def run(l: Listing, run_no: int = 1, folder=None) -> dict:
-    ev = gather(l)   # plain-code tools first, so the run's clock measures the agents only
+    ev = gather(l, place_names(l))   # shared evidence first, so the run's clock measures the agents only
     t = Trace(l.id, "team", run_no, **({"folder": folder} if folder else {}))
     t.log("pipeline", "start", data={"id": l.id, "home": home(l), "rent": f"${l.rent_weekly}/wk", "system": "team"})
     t.log("tools", "result", f"evidence ready: {sum(v['ok'] for v in ev.values())} of {len(ev)} tools have data",

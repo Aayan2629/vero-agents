@@ -98,6 +98,8 @@ The baseline is one call with the same model, effort, evidence and rules text, a
 
 The terminal header shows which model ran. Real runs stay out of git (`runs/L*`) because they quote real ads.
 
+**Named places.** When an ad names a place ("stroll to Central Station", "moments from Hyde Park"), one shared model call lists the names (cached per ad, counted for neither system), then code finds each one: stations from the OpenStreetMap list, shops and venues from Overture, and anything else from OpenStreetMap Nominatim within about 3 km, measured to the nearest edge of a park or street, not its centre. The name must match, so "Chin Chin" never becomes a different restaurant. Both systems get these walks as the `walk_to_named` evidence entry. Without a number, the agents read "moments" or "stroll" as about 5 minutes and "walk to" as about 15.
+
 **Station walks** use OpenStreetMap's current station list (`data/stations-sydney.json`, from `scripts/fetch_stations.py`), because the Overture places file had closed and mislabelled stations (it put a "Chatswood" station in the CBD).
 
 See `DISCLOSURE.md` for what existed before the hackathon.
