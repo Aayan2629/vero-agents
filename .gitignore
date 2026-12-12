@@ -15,3 +15,5 @@ runs/L*
 
 # Labels quote real ads; keep local until ads are rewritten
 data/labels/
+runs/eval/
+runs/eval-*.log
