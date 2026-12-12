@@ -87,3 +87,24 @@ def test_rent_rules():
     assert rent_verdict(20, 3.0) == "fair"
     assert rent_verdict(20, -9.0) == "low"
     assert rent_verdict(6, -20.0) == "fair"           # too few ads to call it low
+
+
+def test_label_page_saves(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from vero import labels, label_web
+    from vero.data import list_listings
+    tests = list_listings("test")
+    if not tests:
+        return
+    monkeypatch.setattr(labels, "LABELS", tmp_path)
+    monkeypatch.setattr(label_web, "label_path", lambda i, b: tmp_path / f"{i}.{b}.json")
+    l = tests[0]
+    quote = " ".join(l.ad_text.split()[:3])
+    c = TestClient(label_web.app)
+    assert c.get(f"/api/listing/{l.id}").status_code == 200
+    bad = c.post(f"/api/listing/{l.id}", json={"rent_verdict": "fair", "rent_basis": "x", "answers": [{"quote": "not in the ad at all zz", "truth": "true"}]})
+    assert bad.status_code == 400
+    ok = c.post(f"/api/listing/{l.id}", json={"rent_verdict": "fair", "rent_basis": "x",
+                                               "answers": [{"quote": quote, "truth": "false", "how": "x"}, {"quote": quote, "truth": "skip"}]})
+    assert ok.status_code == 200 and ok.json()["claims"] == 1
+    assert (tmp_path / f"{l.id}.aayan.json").exists()

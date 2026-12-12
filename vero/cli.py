@@ -246,6 +246,22 @@ def label(listing_id: str, by: str = typer.Option(..., "--by", help="Your name, 
     console.print(f"\n[bold {GOLD}]Saved[/] {p.relative_to(ROOT)} · {len(claims)} claims")
 
 
+@app.command("label-web")
+def label_web(port: int = typer.Option(8765), prep: bool = typer.Option(True, help="Pick out phrases for any test ad that doesn't have them yet")):
+    """Open the fast labelling page in your browser: pre-picked phrases, walking-route links, one click each."""
+    import threading, webbrowser
+    import uvicorn
+    from .label_prep import prep_all
+    from .label_web import app as web
+    if prep:
+        with console.status("[grey62]Picking out phrases in the test ads (first time only)…[/]"):
+            prep_all("test")
+    url = f"http://127.0.0.1:{port}"
+    console.print(f"[bold {GOLD}]Labelling page:[/] {url}  [grey62](Ctrl+C here to stop)[/]")
+    threading.Timer(1.0, lambda: webbrowser.open(url)).start()
+    uvicorn.run(web, host="127.0.0.1", port=port, log_level="warning")
+
+
 @app.command()
 def labels():
     """How many test listings are labelled, and how often two labellers agreed."""

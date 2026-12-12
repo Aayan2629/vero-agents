@@ -77,6 +77,8 @@ Label all 30 test listings **before any agent runs on them**, and both label the
 
 Labels are saved to `data/labels/<id>.<name>.json`.
 
+**Faster: `vero label-web`.** Opens a local page (http://127.0.0.1:8765) with each test ad's checkable phrases already picked out, a Google Maps walking-route link for each named place, and True / False / Can't tell / Not a claim buttons. The rent verdict starts at what the rules allow. A model picks *which* phrases to show (saved in `data/labels/_phrases.json`); whether each is true is the labeller's own answer from Google Maps, and every label saved from the page says so in its notes. Labels stay out of git because they quote real ads.
+
 ## The agents (Day 3)
 
 `vero check L05` runs the team on one listing and prints each step as it happens. `vero check L05 --single` runs the baseline. `vero compare L05` runs both and shows where they differ. Every run is saved to `runs/` and `vero replay` plays it back with no key.

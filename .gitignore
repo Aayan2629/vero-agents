@@ -12,3 +12,6 @@ data/test/*.json
 
 # Real runs quote real ads; keep them local until the ads are rewritten
 runs/L*
+
+# Labels quote real ads; keep local until ads are rewritten
+data/labels/

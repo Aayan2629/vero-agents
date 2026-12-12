@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VERO · Test answers</title>
+<style>
+:root{--bg:#f6f5f1;--card:#fff;--ink:#1d1d1b;--muted:#6b6a64;--line:#e4e2da;--gold:#b8860b;--t:#1f8a4c;--f:#c0392b;--c:#b7791f;--s:#8a8a8a}
+@media (prefers-color-scheme:dark){:root{--bg:#151513;--card:#1f1f1c;--ink:#ecebe6;--muted:#9a998f;--line:#33322d;--gold:#e0b04a}}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 -apple-system,BlinkMacSystemFont,"Inter",system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+.wrap{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
+aside{border-right:1px solid var(--line);padding:18px 12px;position:sticky;top:0;height:100vh;overflow:auto}
+aside h1{font-size:15px;margin:0 0 4px}aside .sub{color:var(--muted);font-size:12px;margin-bottom:14px}
+.bar{height:6px;background:var(--line);border-radius:3px;margin:8px 0 14px;overflow:hidden}.bar i{display:block;height:100%;background:var(--t)}
+.li{display:flex;justify-content:space-between;align-items:center;padding:7px 9px;border-radius:7px;cursor:pointer;font-size:13px}
+.li:hover{background:var(--card)}.li.on{background:var(--card);outline:1px solid var(--line)}.li .ok{color:var(--t);font-weight:600}.li small{color:var(--muted)}
+main{padding:26px 34px 120px;max-width:980px}
+h2{margin:0;font-size:22px}.meta{color:var(--muted);margin:2px 0 18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:16px}
+.card h3{margin:0 0 10px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.rent{display:flex;gap:18px;flex-wrap:wrap;align-items:center}.facts{color:var(--muted);font-size:14px}
+select,input[type=text],input[type=number]{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.row{display:grid;grid-template-columns:1fr auto;gap:10px;padding:12px 0;border-top:1px solid var(--line)}.row:first-of-type{border-top:0}
+.q{font-weight:500}.q .pl{display:inline-block;margin-left:6px;font-size:12px;color:var(--muted)}
+.tools{display:flex;gap:8px;align-items:center;margin-top:6px;font-size:13px}.tools a{color:var(--gold);text-decoration:none;font-weight:600}
+.tools input{width:74px;padding:4px 6px}
+.btns{display:flex;gap:6px;align-items:start}
+.b{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:7px 10px;font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
+.b.sel.true{background:var(--t);border-color:var(--t);color:#fff}.b.sel.false{background:var(--f);border-color:var(--f);color:#fff}
+.b.sel.cant_tell{background:var(--c);border-color:var(--c);color:#fff}.b.sel.skip{background:var(--s);border-color:var(--s);color:#fff}
+.row.skip .q{color:var(--muted);text-decoration:line-through}
+details summary{cursor:pointer;color:var(--muted)}pre{white-space:pre-wrap;font:14px/1.5 inherit;margin:10px 0 0}
+.add{display:flex;gap:8px;margin-top:12px}.add input{flex:1}
+.foot{position:fixed;bottom:0;left:230px;right:0;background:var(--card);border-top:1px solid var(--line);padding:12px 34px;display:flex;gap:14px;align-items:center}
+.save{background:var(--ink);color:var(--bg);border:0;border-radius:9px;padding:10px 18px;font:inherit;font-weight:600;cursor:pointer}
+.save:disabled{opacity:.4;cursor:default}.hint{color:var(--muted);font-size:13px}.msg{color:var(--t);font-weight:600}
+.warn{color:var(--f)}
+</style></head><body>
+<div class="wrap">
+<aside><h1>VERO test answers</h1><div class="sub">Your answers grade the agents. Check each place on Google Maps.</div>
+<div class="bar"><i id="prog"></i></div><div id="count" class="sub"></div><div id="list"></div></aside>
+<main id="main"><p class="hint">Loading…</p></main>
+</div>
+<div class="foot"><button class="save" id="save" disabled>Save and next →</button><span class="hint" id="left"></span><span class="msg" id="msg"></span></div>
+<script>
+const BY="aayan", VERDICTS=["fair","a_bit_high","high","low","no_verdict"];
+let all=[], cur=null, answers={};
+const $=s=>document.querySelector(s), esc=s=>(s||"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+async function loadList(){all=await (await fetch(`/api/listings?by=${BY}`)).json();
+ const done=all.filter(x=>x.done).length;$("#prog").style.width=(100*done/all.length)+"%";$("#count").textContent=`${done} of ${all.length} done`;
+ $("#list").innerHTML=all.map(x=>`<div class="li ${cur&&cur.id===x.id?"on":""}" onclick="open_('${x.id}')"><span>${x.id} <small>${esc(x.home)}</small></span>${x.done?'<span class="ok">✓</span>':""}</div>`).join("");}
+async function open_(id){cur=await (await fetch(`/api/listing/${id}?by=${BY}`)).json();answers={};
+ const ex=cur.existing;if(ex){for(const c of ex.claims)answers[c.quote]={truth:c.truth,how:c.how}}
+ for(const p of cur.phrases)if(ex&&!answers[p.quote])answers[p.quote]={truth:"skip",how:""};
+ render();loadList();window.scrollTo(0,0)}
+function verdictLabel(v){return v.replace("_"," ")}
+function render(){const f=cur.facts, ex=cur.existing;
+ const facts=`${f.n} like-for-like ads${f.median?` · middle $${f.median}/wk · this ad ${f.gap_pct>0?"+":""}${f.gap_pct}%`:""}${cur.agreed_median?` · agreed rents $${cur.agreed_median} (guide only)`:""}`;
+ const phrases=[...cur.phrases.map(p=>({...p})),...Object.keys(answers).filter(q=>!cur.phrases.some(p=>p.quote===q)).map(q=>({quote:q,place:"",maps:cur.map,custom:true}))];
+ $("#main").innerHTML=`<h2>${cur.id} · ${esc(cur.home)}</h2><div class="meta">$${cur.rent}/wk${cur.source_url?` · <a href="${cur.source_url}" target="_blank">ad</a>`:""} · <a href="${cur.map}" target="_blank">home on Google Maps</a></div>
+ <div class="card"><h3>Rent</h3><div class="rent"><label>Verdict <select id="verdict">${VERDICTS.map(v=>`<option value="${v}" ${(ex?ex.rent_verdict:f.rules_allow)===v?"selected":""}>${verdictLabel(v)}</option>`).join("")}</select></label>
+ <span class="facts">${facts} · rules allow <b>${verdictLabel(f.rules_allow)}</b></span></div>
+ <div class="hint" style="margin-top:8px">Keep the rules' answer unless the ad itself is odd: a "1-bed" that's really a studio, rooms in a share house, furnished or short stay → no verdict.</div></div>
+ <div class="card"><h3>Selling points · ${phrases.length}</h3>
+ <div class="hint" style="margin-bottom:6px">Open the walking route, read the minutes, then click. "Moments"/"stroll" ≈ 5 min or less · "walk to"/"close to" ≈ 15 min or less · vague words (vibrant, quiet) → Can't tell · not about the location → Not a claim.</div>
+ ${phrases.map((p,i)=>{const a=answers[p.quote]||{};return `<div class="row ${a.truth==="skip"?"skip":""}"><div><div class="q">“${esc(p.quote)}”${p.place?`<span class="pl">${esc(p.place)}</span>`:""}</div>
+ <div class="tools"><a href="${p.maps||cur.map}" target="_blank">${p.place?"Walking route ↗":"Map ↗"}</a>${p.place?`<input type="number" min="0" placeholder="min" value="${a.min??""}" oninput="setMin(${i},this.value)">`:""}</div></div>
+ <div class="btns">${[["true","True"],["false","False"],["cant_tell","Can't tell"],["skip","Not a claim"]].map(([v,t])=>`<button class="b ${v} ${a.truth===v?"sel":""}" onclick="pick(${i},'${v}')">${t}</button>`).join("")}</div></div>`}).join("")}
+ <div class="add"><input type="text" id="custom" placeholder="Missed one? Paste words from the ad"><button class="b" onclick="addCustom()">Add</button></div><div id="cwarn" class="hint warn"></div></div>
+ <div class="card"><details><summary>Full ad text</summary><pre>${esc(cur.ad_text)}</pre></details></div>`;
+ cur._rows=phrases;update()}
+function pick(i,v){const p=cur._rows[i];answers[p.quote]={...(answers[p.quote]||{}),truth:v};render()}
+function setMin(i,v){const p=cur._rows[i];answers[p.quote]={...(answers[p.quote]||{}),min:v};}
+function addCustom(){const q=$("#custom").value.trim();const ad=cur.ad_text.toLowerCase().replace(/\s+/g," ");
+ if(!q)return;if(!ad.includes(q.toLowerCase().replace(/\s+/g," "))){$("#cwarn").textContent="Those exact words aren't in the ad.";return}
+ answers[q]={truth:undefined};render()}
+function update(){const open=cur._rows.filter(p=>!(answers[p.quote]||{}).truth).length;
+ $("#save").disabled=open>0;$("#left").textContent=open?`${open} still to answer`:"All answered";$("#msg").textContent=""}
+$("#save").onclick=async()=>{const body={by:BY,rent_verdict:$("#verdict").value,
+ rent_basis:`${cur.facts.n} like-for-like ads${cur.facts.median?`, gap ${cur.facts.gap_pct}%`:""}`,
+ answers:cur._rows.map(p=>{const a=answers[p.quote]||{};return{quote:p.quote,truth:a.truth,how:a.min?`Google Maps walk to ${p.place}: ${a.min} min`:(a.how||"Google Maps check")}})};
+ const r=await fetch(`/api/listing/${cur.id}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+ if(!r.ok){$("#msg").textContent="Couldn't save: "+(await r.json()).detail;return}
+ await loadList();const next=all.find(x=>!x.done);if(next)open_(next.id);else $("#main").innerHTML="<h2>All 30 done 🎉</h2><p class='hint'>Close this page and tell Claude.</p>"}
+loadList().then(()=>{const n=all.find(x=>!x.done)||all[0];open_(n.id)});
+</script></body></html>
