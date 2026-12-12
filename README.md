@@ -91,7 +91,7 @@ Labels are saved to `data/labels/<id>.<name>.json`.
 
 The baseline is one call with the same model, effort, evidence and rules text, and no reviewer. Each change the reviewer makes is logged with its rule, which is the "review changed the result" evidence for Track 1.
 
-**Model and key.** Both systems use `claude-opus-5-5` at `medium` effort (`VERO_MODEL` and `VERO_EFFORT` in `.env`), with server-side refusal fallbacks turned on. Sign in with `ant auth login`, or put `ANTHROPIC_API_KEY` in `.env`. A key in `.env` always goes to Anthropic's own API, and a shell key that isn't an Anthropic key (such as a local proxy's placeholder) is ignored.
+**Model and key.** Both systems use `claude-opus-5-5` at `medium` effort (`VERO_MODEL` and `VERO_EFFORT` in `.env`), with server-side refusal fallbacks turned on. Sign in with `ant auth login`, put `ANTHROPIC_API_KEY` in `.env`, or use the hackathon's Azure AI Foundry resource with `AZURE_FOUNDRY_ENDPOINT` and `AZURE_FOUNDRY_KEY` in `.env` (the deployment name must equal `VERO_MODEL`; Foundry has no server-side refusal fallbacks). An Anthropic key wins if both are set. A key in `.env` always goes to Anthropic's own API, and a shell key that isn't an Anthropic key (such as a local proxy's placeholder) is ignored.
 
 **Station walks** use OpenStreetMap's current station list (`data/stations-sydney.json`, from `scripts/fetch_stations.py`), because the Overture places file had closed and mislabelled stations (it put a "Chatswood" station in the CBD).
 
