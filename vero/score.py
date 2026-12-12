@@ -55,7 +55,8 @@ def score_report(report: dict, label) -> dict:
             c["right_all"] += lab.truth == "cant_tell"   # saying nothing about a claim = not vouching for it
             continue
         c["found"] += 1
-        s = got["status"]
+        s = "cant_tell" if got["status"] == "cut" else got["status"]   # a cut claim vouches for nothing
+        c["cut"] += got["status"] == "cut"
         c["right"] += s == lab.truth
         c["right_all"] += s == lab.truth
         if lab.truth == "cant_tell" and s in CONFIDENT:

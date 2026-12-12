@@ -125,3 +125,11 @@ def test_scoring_counts_overclaims_and_missed():
     assert s["found"] == 2 and s["missed"] == 1
     assert s["flipped"] == 1 and s["overclaim"] == 1
     assert s["right_all"] == 1   # the missed 'quiet street' counts as not vouched for
+
+
+def test_cut_claim_counts_as_cant_tell():
+    from vero.labels import ClaimLabel, Label
+    from vero.score import score_report
+    lab = Label(id="X", by="t", rent_verdict="fair", rent_basis="", claims=[ClaimLabel(quote="leafy street", truth="cant_tell", how="")])
+    s = score_report({"rent": {"verdict": "fair"}, "claims": [{"quote": "leafy street", "status": "cut"}]}, lab)
+    assert s["right"] == 1 and s["cut"] == 1 and s.get("overclaim", 0) == 0
