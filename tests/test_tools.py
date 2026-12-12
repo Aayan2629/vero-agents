@@ -108,3 +108,20 @@ def test_label_page_saves(tmp_path, monkeypatch):
                                                "answers": [{"quote": quote, "truth": "false", "how": "x"}, {"quote": quote, "truth": "skip"}]})
     assert ok.status_code == 200 and ok.json()["claims"] == 1
     assert (tmp_path / f"{l.id}.aayan.json").exists()
+
+
+def test_scoring_counts_overclaims_and_missed():
+    from vero.labels import ClaimLabel, Label
+    from vero.score import score_report
+    lab = Label(id="X", by="t", rent_verdict="no_verdict", rent_basis="", claims=[
+        ClaimLabel(quote="Short stroll to Central Station", truth="false", how=""),
+        ClaimLabel(quote="close to cafes", truth="cant_tell", how=""),
+        ClaimLabel(quote="quiet street", truth="cant_tell", how="")])
+    rep = {"rent": {"verdict": "high"}, "claims": [
+        {"quote": "Short stroll to Central", "status": "true"},
+        {"quote": "close to cafes and bars", "status": "true"}]}
+    s = score_report(rep, lab)
+    assert not s["rent_ok"] and s["rent_over"]
+    assert s["found"] == 2 and s["missed"] == 1
+    assert s["flipped"] == 1 and s["overclaim"] == 1
+    assert s["right_all"] == 1   # the missed 'quiet street' counts as not vouched for

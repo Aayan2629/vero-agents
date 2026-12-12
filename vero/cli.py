@@ -400,15 +400,90 @@ def compare(listing_id: str, unlock_test: bool = typer.Option(False, help="Allow
 
 
 @app.command("eval")
-def evaluate(set: str = typer.Option("dev", help="dev or test"), runs: int = typer.Option(3)):
-    """Run both systems on a whole set, several times each. [Day 4]"""
-    _soon("Day 4", "The evaluation")
+def evaluate(set: str = typer.Option("test", help="dev or test"), runs: int = typer.Option(3),
+             only: str = typer.Option("", help="Comma-separated listing ids, for a quick try"),
+             unlock_test: bool = typer.Option(False, "--unlock-test", help="Allow the locked test listings")):
+    """Run both systems on a whole set, several times each. Picks up where it stopped."""
+    import json as _json
+    import time as _time
+    from .agents import single, team
+    from .data import list_listings
+    from .labels import all_labels
+    from .score import EVAL
+    if set == "test":
+        if not unlock_test:
+            raise typer.Exit(console.print("[red]The test set is locked. Add --unlock-test for the final run.[/]") or 1)
+        labelled = {k for k, v in all_labels().items() if v}
+        missing = [l.id for l in list_listings("test") if l.id not in labelled]
+        if missing:
+            raise typer.Exit(console.print(f"[red]Label these first: {' '.join(missing)}[/]") or 1)
+    listings = [l for l in list_listings(set) if not only or l.id in only.split(",")]
+    folder = EVAL / set
+    folder.mkdir(parents=True, exist_ok=True)
+    jobs = [(l, s, r) for r in range(1, runs + 1) for l in listings for s in ("team", "single")]
+    todo = [j for j in jobs if not (folder / f"{j[0].id}-{j[1]}-{j[2]}.report.json").exists()]
+    header("Evaluation", f"{len(listings)} listings × {runs} runs × 2 systems · {llm.describe()}")
+    console.print(f"{len(jobs) - len(todo)} done already, {len(todo)} to go")
+    for i, (l, system, r) in enumerate(todo, 1):
+        mod = team if system == "team" else single
+        for wait in (0, 20, 60, 120):
+            _time.sleep(wait)
+            try:
+                with console.status(f"[grey62]{i}/{len(todo)} · {l.id} · {system} · run {r}[/]"):
+                    out = mod.run(l, r, folder=folder)
+                break
+            except Exception as e:  # noqa: BLE001 - rate limits and timeouts: wait and retry, then skip
+                err = e
+        else:
+            console.print(f"[red]{l.id} {system} run {r} failed: {err}[/]")
+            continue
+        (folder / f"{l.id}-{system}-{r}.report.json").write_text(_json.dumps(out["report"], indent=1, ensure_ascii=False))
+        rep = out["report"]
+        console.print(f"{i}/{len(todo)}  {l.id} {system:<6} run {r}  rent {rep['rent']['verdict']:<10} {len(rep['claims'])} claims")
+    console.print("Done. Run [bold]vero results --set " + set + "[/] for the table.")
 
 
 @app.command()
-def results():
-    """Print the results table and write charts to results/. [Day 4]"""
-    _soon("Day 4", "The results table")
+def results(set: str = typer.Option("test", help="dev or test")):
+    """Score every saved run against the labels, print the table and save results/summary.json."""
+    import json as _json
+    from rich.table import Table
+    from .paths import RESULTS
+    from .score import collect, summary
+    rows = collect(set)
+    if not rows:
+        raise typer.Exit(console.print(f"[red]No runs yet. Run vero eval --set {set} first.[/]") or 1)
+    s = summary(rows)
+    header("Results", f"{set} set · scored against the hand-checked answers")
+    pct = lambda v: "—" if v is None else f"{v * 100:.0f}%"
+    lines = [("Rent verdict right", "rent_accuracy", pct, True),
+             ("Rent verdict too strong", "rent_overclaims", pct, False),
+             ("Claims right (all checked claims)", "claim_accuracy_all", pct, True),
+             ("Claims right (ones it judged)", "claim_accuracy", pct, True),
+             ("Sure when the answer is 'can't tell'", "overclaim_rate", pct, False),
+             ("True/false the wrong way round", "flipped_rate", pct, False),
+             ("Same rent verdict every run", "rent_same_every_run", pct, True),
+             ("Model calls per listing", "calls_per_listing", lambda v: f"{v:.1f}", None),
+             ("Tokens per listing", "tokens_per_listing", lambda v: f"{v:,.0f}", None),
+             ("Seconds per listing", "seconds_per_listing", lambda v: f"{v:.1f}", None),
+             ("Reviewer changes per listing", "reviewer_changes_per_listing", lambda v: f"{v:.1f}", None)]
+    tb = Table(show_edge=False, header_style=f"bold {GOLD}")
+    tb.add_column("")
+    for sys_ in ("team", "single"):
+        tb.add_column("Agent team" if sys_ == "team" else "Single agent", justify="right")
+    for name, key, fmt, higher in lines:
+        vals = [s.get(x, {}).get(key) for x in ("team", "single")]
+        cells = [fmt(v) if v is not None else "—" for v in vals]
+        if higher is not None and None not in vals and vals[0] != vals[1]:
+            win = 0 if (vals[0] > vals[1]) == higher else 1
+            cells[win] = f"[bold green]{cells[win]}[/]"
+        tb.add_row(name, *cells)
+    console.print(tb)
+    console.print(f"[grey62]{s.get('team', {}).get('runs', 0)} team runs, {s.get('single', {}).get('runs', 0)} single runs · "
+                  "same model, effort, evidence and rules for both[/]")
+    RESULTS.mkdir(exist_ok=True)
+    (RESULTS / f"summary-{set}.json").write_text(_json.dumps(s, indent=1))
+    console.print(f"Saved results/summary-{set}.json")
 
 
 if __name__ == "__main__":

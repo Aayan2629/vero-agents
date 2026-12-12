@@ -42,7 +42,7 @@ def save_label(label: Label):
 def all_labels() -> dict[str, dict[str, Label]]:
     """{listing id: {labeller: Label}}"""
     out: dict[str, dict[str, Label]] = {}
-    for p in sorted(LABELS.glob("*.json")):
+    for p in sorted(LABELS.glob("L*.json")):
         lab = Label.model_validate_json(p.read_text())
         out.setdefault(lab.id, {})[lab.by] = lab
     return out
