@@ -120,3 +120,19 @@ def test_place_matching():
     assert not _same_name("Chin Chin", "Double Chin Eats")
     assert _station(-33.878, 151.2128, "Central Station")["matched"].startswith("Central (train")
     assert _station(-33.878, 151.2128, "Hyde Park") is None
+
+
+def test_other_claim_naming_a_measured_place_is_rechecked_not_cut():
+    from vero.agents.shapes import ClaimDraft
+    from vero.agents.team import check_claim
+    class T:
+        def __init__(self): self.events = []
+        def log(self, *a, **k): self.events.append((a, k))
+    ev = {"walk_to_named": {"ok": True, "value": [{"asked": "Danks Street", "matched": "Danks Street", "minutes": 12}]}}
+    t = T()
+    c = ClaimDraft(quote="Danks Street", kind="other", status="cant_tell", how="", tools_used=[])
+    out = check_claim(t, 0, c, ev)
+    assert out["status"] == "cant_tell" and out["recheck"]["asked"] == "Danks Street"
+    assert not any(a[1] == "cut" for a, _ in t.events)
+    c2 = ClaimDraft(quote="stylish interiors", kind="other", status="true", how="", tools_used=[])
+    assert check_claim(T(), 1, c2, ev)["status"] == "cut"

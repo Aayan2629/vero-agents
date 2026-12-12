@@ -84,12 +84,28 @@ def check_rent(t: Trace, d: RentDraft, facts: dict) -> dict:
             "source": "Microburbs for-rent ads"}
 
 
+def named_place_in(quote: str, ev: dict) -> dict | None:
+    """A walk_to_named entry whose place the quote names, if any."""
+    entry = ev.get("walk_to_named", {})
+    if not entry.get("ok"):
+        return None
+    q = " ".join(quote.lower().split())
+    for p in entry.get("value") or []:
+        if p.get("matched") and p["asked"].lower() in q:
+            return p
+    return None
+
+
 def check_claim(t: Trace, i: int, c: ClaimDraft, ev: dict) -> dict:
     """R1 in code: true or false only when a matching evidence entry exists and has data."""
     out = c.model_dump() | {"status_before": c.status}
     allowed = KIND_TOOLS.get(c.kind, [])
     good = [n for n in c.tools_used if n in allowed and ev.get(n, {}).get("ok")]
     if not allowed:
+        place = named_place_in(c.quote, ev)
+        if place:
+            # Filed under 'other', but the quote names a place we measured: recheck it instead of cutting (v3)
+            return out | {"recheck": place}
         t.log("reviewer", "cut", f"\"{c.quote}\": no data source can check this", rule="R1")
         return out | {"status": "cut", "how": "no data source for this", "tools_used": []}
     if c.status != "cant_tell" and not good:
@@ -136,11 +152,20 @@ def run(l: Listing, run_no: int = 1, folder=None) -> dict:
 
     for round_ in range(SEND_BACKS + 1):
         final = round_ == SEND_BACKS
-        r = review(t, l, claims, ev, final)
         back = []
+        if round_ == 0:   # claims filed under 'other' that name a measured place go back first (v3)
+            for i, c in enumerate(claims):
+                p = c.pop("recheck", None)
+                if p:
+                    note = (f"This quote names {p['asked']}, which has a walk_to_named entry ({p['minutes']} min). "
+                            "Judge it as named_place_walk with that entry.")
+                    t.log("reviewer", "send_back", f"\"{c['quote']}\": {note}", to="claims", rule="R1")
+                    back.append((i, {k: c[k] for k in ("quote", "kind", "status", "how")} | {"reviewer_note": note}))
+        queued = {i for i, _ in back}
+        r = review(t, l, claims, ev, final)
         for d in r.decisions:
             i = _claim_for(d, claims)
-            if i is None:
+            if i is None or i in queued:
                 continue
             d.index = i
             c = claims[i]

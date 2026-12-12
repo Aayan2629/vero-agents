@@ -1,0 +1,50 @@
+{
+ "single": {
+  "runs": 90,
+  "listings": 30,
+  "rent_accuracy": 1.0,
+  "rent_overclaims": 0.0,
+  "claim_accuracy": 0.5462478184991274,
+  "claim_accuracy_all": 0.5375816993464052,
+  "claims_found": 0.9362745098039216,
+  "overclaim_rate": 0.11169284467713787,
+  "flipped_rate": 0.020942408376963352,
+  "confident_accuracy": 0.4078549848942598,
+  "rent_same_every_run": 1.0,
+  "calls_per_listing": 1,
+  "tokens_per_listing": 3940.411111111111,
+  "seconds_per_listing": 16.36477777777778,
+  "reviewer_changes_per_listing": 0
+ },
+ "team": {
+  "runs": 90,
+  "listings": 30,
+  "rent_accuracy": 1.0,
+  "rent_overclaims": 0.0,
+  "claim_accuracy": 0.5469026548672566,
+  "claim_accuracy_all": 0.5294117647058824,
+  "claims_found": 0.923202614379085,
+  "overclaim_rate": 0.09380530973451327,
+  "flipped_rate": 0.012389380530973451,
+  "confident_accuracy": 0.3695652173913043,
+  "rent_same_every_run": 1.0,
+  "calls_per_listing": 3.1,
+  "tokens_per_listing": 7398.622222222222,
+  "seconds_per_listing": 29.41411111111111,
+  "reviewer_changes_per_listing": 2.577777777777778
+ },
+ "team_breakdown": {
+  "reviewer_actions": {
+   "cut R1": 170,
+   "downgrade R1": 50,
+   "send_back R1": 8,
+   "change R1": 3,
+   "send_back R9": 1
+  },
+  "changed_claims_vs_label": {
+   "no difference": 114,
+   "helped": 17,
+   "hurt": 23
+  }
+ }
+}
