@@ -98,6 +98,16 @@ def check_claim(t: Trace, i: int, c: ClaimDraft, ev: dict) -> dict:
     return out | {"tools_used": good or c.tools_used}
 
 
+def _claim_for(d, claims: list[dict]) -> int | None:
+    """Match a reviewer decision to its claim by the quote it copied, falling back to the index."""
+    norm = lambda s: " ".join(s.lower().split()).strip(" .,;\"'“”")
+    if d.quote:
+        hits = [i for i, c in enumerate(claims) if norm(c["quote"]) == norm(d.quote)]
+        if hits:
+            return d.index if d.index in hits else hits[0]
+    return d.index if 0 <= d.index < len(claims) else None
+
+
 def review(t: Trace, l: Listing, claims: list[dict], ev: dict, final: bool) -> Review:
     open_ = [(i, c) for i, c in enumerate(claims) if c["status"] in ("true", "false")]
     if not open_:
@@ -129,9 +139,11 @@ def run(l: Listing, run_no: int = 1, folder=None) -> dict:
         r = review(t, l, claims, ev, final)
         back = []
         for d in r.decisions:
-            if not 0 <= d.index < len(claims):
+            i = _claim_for(d, claims)
+            if i is None:
                 continue
-            c = claims[d.index]
+            d.index = i
+            c = claims[i]
             if d.action == "downgrade" or (d.action == "send_back" and final):
                 t.log("reviewer", "downgrade", f"\"{c['quote']}\": {c['status']} → can't tell · {d.note}", rule=d.rule)
                 c.update(status="cant_tell", how=f"{c['how']} (reviewer: {d.note})")

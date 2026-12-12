@@ -34,7 +34,8 @@ class ClaimsDraft(BaseModel):
 
 
 class Decision(BaseModel):
-    index: int = Field(description="Position of the claim in the list, from 0")
+    index: int = Field(description="The claim's index field, exactly as given")
+    quote: str = Field("", description="The claim's quote, copied exactly, so the decision can't land on the wrong claim")
     action: Literal["approve", "downgrade", "send_back"]
     rule: Rule
     note: str = Field(description="Why, in one short sentence")

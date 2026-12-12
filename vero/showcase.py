@@ -231,7 +231,7 @@ def comparison(t: dict, s: dict, t_stats: dict, s_stats: dict) -> None:
     console.print(Padding(sc, (1, 0, 0, 2)))
     console.print()
     if careful:
-        console.print(Panel(Text(f"The reviewer stopped {careful} claim(s) the single agent stated as certain without enough evidence.",
+        console.print(Panel(Text(f"The agent team held back on {careful} claim{'s' if careful != 1 else ''} the single agent stated as certain without enough evidence.",
                                  style="bold"), border_style="#d8b54a", expand=False))
     elif not differ:
         console.print(Panel("Both systems reached the same answers on this listing.", border_style="grey50", expand=False))

@@ -410,6 +410,57 @@ def compare(listing_id: str, unlock_test: bool = typer.Option(False, help="Allow
                                report_panel(s, footer=_footer(single_out["trace"]), render=False)]))
 
 
+@app.command("try")
+def try_listing(compare_too: bool = typer.Option(False, "--compare", help="Also run the single agent and show both side by side"),
+                file: str = typer.Option(None, help="A listing JSON instead of typing it in")):
+    """Check any Sydney rental ad now: type the address, rent and ad text, and the agent team checks it."""
+    from .paths import TRY
+    header("Check any listing", "Copy the details from any Sydney rental ad. Inner-Sydney suburbs get the most data.")
+    TRY.mkdir(parents=True, exist_ok=True)
+    n = 1
+    while (TRY / f"T{n:02d}.json").exists():
+        n += 1
+    if file:
+        listing = Listing.model_validate_json(open(file).read())
+        listing.id = f"T{n:02d}"
+    else:
+        address = typer.prompt("Street address (e.g. 12/40 King St)")
+        suburb = _clean_suburb(typer.prompt("Suburb"))
+        postcode = typer.prompt("Postcode").strip()
+        home_type = Prompt.ask("Type", choices=TYPES, default="unit", console=console)
+        beds = typer.prompt("Bedrooms", type=int)
+        rent = typer.prompt("Weekly rent ($)", type=int)
+        parking = typer.prompt("Parking spaces", type=int, default=0)
+        ad_text = _read_block("Ad text")
+        listing = Listing(id=f"T{n:02d}", address=address, suburb=suburb, postcode=postcode, type=home_type, beds=beds,
+                          parking=parking, rent_weekly=rent, seen=date.today().isoformat(), ad_text=ad_text)
+    if listing.lat is None:
+        with console.status("Finding it on the map (OpenStreetMap)..."):
+            try:
+                pos = geocode(f"{listing.address}, {listing.suburb} {listing.state} {listing.postcode}")
+            except Exception:  # noqa: BLE001
+                pos = None
+        if pos:
+            listing.lat, listing.lng = pos["lat"], pos["lng"]
+            if not pos["exact"]:
+                console.print("[yellow]Only the street matched, not the house number: walk times are close, not exact.[/]")
+        else:
+            typed = typer.prompt("Couldn't find it. Paste 'lat, lng' from Google Maps (right-click the home), or leave blank",
+                                 default="", show_default=False)
+            if m := re.match(r"\s*(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)", typed):
+                listing.lat, listing.lng = float(m[1]), float(m[2])
+    if not listing.comparables and microburbs_name(listing.suburb) and os.environ.get("MICROBURBS_KEY"):
+        _pull_comps(listing)
+    elif not listing.comparables:
+        console.print(f"[grey62]No similar-ads feed for {listing.suburb}, so the rent will get no verdict (rule R2). Claims are still checked.[/]")
+    save_listing(listing, "try")
+    console.print(f"[grey62]Saved as {listing.id} (data/try, kept out of git). Run it again with: vero check {listing.id}[/]\n")
+    if compare_too:
+        compare(listing.id, unlock_test=False, full=False)
+    else:
+        check(listing.id, single=False, unlock_test=False)
+
+
 @app.command("eval")
 def evaluate(set: str = typer.Option("test", help="dev or test"), runs: int = typer.Option(3),
              only: str = typer.Option("", help="Comma-separated listing ids, for a quick try"),

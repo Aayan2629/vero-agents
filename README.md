@@ -40,6 +40,7 @@ python3 -m venv ~/.venvs/vero-agents && ~/.venvs/vero-agents/bin/pip install -e 
 | `vero replay L01` | Plays a saved run | Ready |
 | `vero check L01` | Runs the agent team live (`--single` for the baseline) | Ready |
 | `vero compare L01` | Team and single agent side by side | Ready |
+| `vero try` | Check any Sydney rental ad now: type the address, rent and ad text (`--compare` adds the single agent) | Ready |
 | `vero eval --set test --runs 3 --unlock-test` | Runs both systems on every test listing, 3 times each; resumes if stopped | Ready |
 | `vero results` | Scores every run against the labels and prints the table | Ready |
 
@@ -107,6 +108,12 @@ The terminal header shows which model ran. Real runs stay out of git (`runs/L*`)
 
 **Station walks** use OpenStreetMap's current station list (`data/stations-sydney.json`, from `scripts/fetch_stations.py`), because the Overture places file had closed and mislabelled stations (it put a "Chatswood" station in the CBD).
 
+## Check any listing
+
+`vero try` asks for the street address, suburb, postcode, type, bedrooms, weekly rent and the ad text (paste it, then type END). It finds the home on the map, pulls similar ads from Microburbs where the suburb is covered, and runs the agent team live. `vero try --compare` runs the single agent too and shows both side by side. These one-off checks are saved as `T01`, `T02`… in `data/try/` (kept out of git) and are never part of the test.
+
+What it covers best: inner-Sydney suburbs. Walking routes work anywhere; similar ads need one of the ~29 Microburbs suburbs (otherwise the rent gets no verdict, rule R2); late-night trading, street trees and building work are City of Sydney data.
+
 ## Scoring and results (Day 4)
 
 `vero eval --set test --runs 3 --unlock-test` runs the team and the single agent on all 30 test listings, three times each (180 runs), and saves each report to `runs/eval/test/` (kept out of git). It refuses to start until every test listing has a label, picks up where it stopped, and waits and retries on rate limits.
@@ -123,6 +130,8 @@ The terminal header shows which model ran. Real runs stay out of git (`runs/L*`)
 | True/false the wrong way round | Said true when the label is false, or the reverse |
 | Same rent verdict every run | Consistency across the three runs |
 | Calls, tokens, seconds per listing | The cost of the extra agents |
+
+**Two versions of the results.** v1 (`results/summary-test-v1.json`) was measured with a bug: the reviewer model sometimes gave the wrong claim's index, so a downgrade could land on a different claim. The fix (`_claim_for` in `vero/agents/team.py`) makes the reviewer copy the claim's quote and matches on that. It is a bug fix found while checking a new listing, not tuning on the test set; both versions are reported.
 
 A system's claim is matched to a labelled claim by the same words (exact, one inside the other, or at least half the words shared).
 
