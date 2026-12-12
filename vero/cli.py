@@ -7,6 +7,7 @@ import random
 import re
 import shutil
 from datetime import date
+from pathlib import Path
 
 import typer
 from dotenv import load_dotenv
@@ -304,16 +305,77 @@ def _soon(day: str, what: str):
     console.print(f"[yellow]Not built yet.[/] {what} arrives on {day} (see the build guide).")
 
 
-@app.command()
-def check(listing_id: str, single: bool = typer.Option(False, help="Use the single-agent baseline")):
-    """Run the agent team (or --single) live on one listing. [Day 3]"""
-    _soon("Day 3", "The live agent run")
+def _unlocked(listing_id: str, unlock_test: bool) -> Listing:
+    split_name, l = load_listing(listing_id)
+    if split_name == "test" and not unlock_test:
+        raise typer.Exit(console.print("[red]That's a locked test listing. Use a dev listing, or --unlock-test for the final run.[/]") or 1)
+    return l
+
+
+def _live_run(listing_id: str, system: str, unlock_test: bool) -> dict:
+    from . import trace as trace_mod
+    from .agents import single, team
+    from .ui import event_line
+    l = _unlocked(listing_id, unlock_test)
+    show = lambda e: None if e["action"] in ("start", "report", "call") else event_line(e)
+    trace_mod.LISTENERS.append(show)
+    try:
+        with console.status(f"[grey62]{'Agent team' if system == 'team' else 'Single agent'} working on {l.id}…[/]"):
+            out = (team if system == "team" else single).run(l)
+    except Exception as e:  # noqa: BLE001 - show any API or data problem plainly
+        raise typer.Exit(console.print(f"[red]Run stopped:[/] {type(e).__name__}: {e}") or 1)
+    finally:
+        trace_mod.LISTENERS.remove(show)
+    return out
+
+
+def _footer(path: str) -> str:
+    events = load(Path(path))
+    changes = sum(1 for e in events if e["agent"] == "reviewer" and e["action"] in {"cut", "downgrade", "change", "send_back", "escalate"})
+    tokens = sum(e.get("tokens") or 0 for e in events)
+    calls = sum(1 for e in events if e["action"] == "call")
+    who = f"Reviewer changed {changes} things · " if "-team-" in path else ""
+    return f"{who}{calls} model calls · {tokens:,} tokens · {events[-1]['t']:.1f} s · saved to {Path(path).relative_to(ROOT)}"
 
 
 @app.command()
-def compare(listing_id: str):
-    """Team and single agent side by side on one listing. [Day 4]"""
-    _soon("Day 4", "The side-by-side comparison")
+def check(listing_id: str, single: bool = typer.Option(False, help="Use the single-agent baseline"),
+          unlock_test: bool = typer.Option(False, help="Allow a test listing (only for the final run)")):
+    """Run the agent team (or --single) live on one listing and save the run."""
+    from .ui import report_panel
+    l = _unlocked(listing_id, unlock_test)
+    system = "single" if single else "team"
+    header(f"{l.id} · {l.beds}-bed {l.type}, {l.suburb} · ${l.rent_weekly}/wk",
+           f"{'Single agent (baseline)' if single else 'Agent team: rent · claims · reviewer'} · {os.environ.get('VERO_MODEL') or 'claude-opus-5-5'}")
+    out = _live_run(listing_id, system, unlock_test)
+    console.print()
+    report_panel(out["report"], footer=_footer(out["trace"]))
+
+
+@app.command()
+def compare(listing_id: str, unlock_test: bool = typer.Option(False, help="Allow a test listing (only for the final run)")):
+    """Team and single agent side by side on one listing."""
+    from rich.columns import Columns
+    from .ui import report_panel
+    l = _unlocked(listing_id, unlock_test)
+    header(f"{l.id} · {l.beds}-bed {l.type}, {l.suburb} · ${l.rent_weekly}/wk", "Agent team vs single agent, same model and evidence")
+    console.rule("[bold]Agent team")
+    team_out = _live_run(listing_id, "team", unlock_test)
+    console.rule("[bold]Single agent")
+    single_out = _live_run(listing_id, "single", unlock_test)
+    console.print()
+    t, s = team_out["report"], single_out["report"]
+    rows = [["Rent verdict", t["rent"]["verdict"].replace("_", " "), s["rent"]["verdict"].replace("_", " ")]]
+    s_by = {c["quote"].lower(): c for c in s["claims"]}
+    for c in t["claims"]:
+        other = s_by.pop(c["quote"].lower(), None)
+        rows.append([f'"{c["quote"]}"', c["status"].replace("_", " "), other["status"].replace("_", " ") if other else "[grey50]not checked[/]"])
+    for c in s_by.values():
+        rows.append([f'"{c["quote"]}"', "[grey50]not checked[/]", c["status"].replace("_", " ")])
+    simple_table("Where they differ", ["Finding", "Team", "Single agent"],
+                 [[a, f"[bold]{b}[/]" if b != c else b, f"[bold]{c}[/]" if b != c else c] for a, b, c in rows])
+    console.print(Columns([report_panel(t, footer=_footer(team_out["trace"]), render=False),
+                           report_panel(s, footer=_footer(single_out["trace"]), render=False)]))
 
 
 @app.command("eval")

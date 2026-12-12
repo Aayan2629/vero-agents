@@ -9,6 +9,9 @@ from typing import Any
 from .paths import RUNS
 
 
+LISTENERS: list = []   # the terminal adds a printer here so steps show as they happen
+
+
 class Trace:
     def __init__(self, listing_id: str, system: str, run: int = 1, folder: Path = RUNS):
         folder.mkdir(parents=True, exist_ok=True)
@@ -25,6 +28,8 @@ class Trace:
                  "t": round(time.time() - self.started, 2)}
         with self.path.open("a") as f:
             f.write(json.dumps(event) + "\n")
+        for listen in LISTENERS:
+            listen(event)
         return event
 
 

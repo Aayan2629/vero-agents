@@ -17,10 +17,11 @@ AGENT_STYLE = {
     "reviewer": ("Reviewer", GOLD),
     "single": ("Single agent", "blue"),
     "pipeline": ("Pipeline", "grey62"),
+    "tools": ("Tools", "grey62"),
 }
 VERDICT_STYLE = {"true": "green", "false": "red", "cant_tell": "yellow", "cut": "grey50",
                  "fair": "green", "low": "green", "a_bit_high": "yellow", "high": "red",
-                 "not_enough_data": "grey62"}
+                 "no_verdict": "grey62", "not_enough_data": "grey62"}
 
 
 def agent_label(agent: str) -> Text:
@@ -47,7 +48,7 @@ def event_line(e: dict) -> None:
     console.print(line)
 
 
-def report_panel(report: dict, footer: str = "") -> None:
+def report_panel(report: dict, footer: str = "", render: bool = True):
     body = Text()
     rent = report.get("rent", {})
     verdict = rent.get("verdict", "?")
@@ -65,7 +66,10 @@ def report_panel(report: dict, footer: str = "") -> None:
         body.append("\n")
     if footer:
         body.append(footer, style="grey62")
-    console.print(Panel(body, title="Report", title_align="left", border_style=GOLD, expand=False))
+    panel = Panel(body, title="Report", title_align="left", border_style=GOLD, expand=False)
+    if not render:
+        return panel
+    console.print(panel)
 
 
 def replay(events: list[dict], speed: float = 1.0, sample: bool = False) -> None:

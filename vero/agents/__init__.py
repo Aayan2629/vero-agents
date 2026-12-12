@@ -1,1 +1,1 @@
-"""The rent, claims and reviewer agents, and the single-agent baseline. Built on Day 3 (see the guide)."""
+"""The rent, claims and reviewer agents (team.py) and the single-agent baseline (single.py)."""

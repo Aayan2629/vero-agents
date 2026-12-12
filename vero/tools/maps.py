@@ -15,8 +15,14 @@ KINDS = {"station", "supermarket", "gym", "venue"}
 PLACES_SOURCE = "Overture Maps places, release 2026-10-21"
 
 
+STATIONS_SOURCE = "OpenStreetMap stations (ODbL), fetched 2026-12-12"
+
+
 def nearest_places(lat: float, lng: float, kind: str, k: int = 3) -> list[dict]:
-    rows = [r for r in bundled("places-sydney.json")["rows"] if r[0] == kind]
+    if kind == "station":   # Overture's stations include closed and mislabelled ones, so use OpenStreetMap's list
+        rows = [["station", f"{r[0]} ({r[1]})", "", r[2], r[3]] for r in bundled("stations-sydney.json")["rows"]]
+    else:
+        rows = [r for r in bundled("places-sydney.json")["rows"] if r[0] == kind]
     ranked = sorted(rows, key=lambda r: metres(lat, lng, r[3], r[4]))[:k]
     return [{"name": r[1], "lat": r[3], "lng": r[4], "straight_m": metres(lat, lng, r[3], r[4])} for r in ranked]
 
@@ -56,4 +62,4 @@ def walk_time(lat: float | None, lng: float | None, kind: str = "station") -> To
         best = {"name": p["name"], "minutes": walk_estimate_min(p["straight_m"]), "metres": round(p["straight_m"] * 1.3)}
     best["method"] = method
     best["checked_options"] = [o["name"] for o in options]
-    return found(best, f"{PLACES_SOURCE}; {method}")
+    return found(best, f"{STATIONS_SOURCE if kind == 'station' else PLACES_SOURCE}; {method}")

@@ -38,14 +38,14 @@ python3 -m venv ~/.venvs/vero-agents && ~/.venvs/vero-agents/bin/pip install -e 
 | `vero tools L01` | Runs every plain-code tool on a listing | Ready |
 | `vero replay L01` | Plays a saved run | Ready |
 | `vero check L01` | Runs the agent team live (`--single` for the baseline) | Day 3 |
-| `vero compare L01` | Team and single agent side by side | Day 4 |
+| `vero compare L01` | Team and single agent side by side | Day 3 |
 | `vero eval --set test --runs 3` | Runs both systems on a whole set | Day 4 |
 | `vero results` | Results table and charts | Day 4 |
 
 ## Layout
 
 ```text
-vero/agents/    the three agents and the single-agent baseline (Day 3)
+vero/agents/    team.py (rent, claims, reviewer), single.py (baseline), prompts.py, shapes.py
 vero/tools/     plain-code tools: agreed rents, similar ads, walk times, council data
 vero/trace.py   the handoff log: one JSON line per step, in runs/
 vero/cli.py     the terminal app
@@ -59,17 +59,6 @@ runs/           saved runs, so everything replays without a key
 2. Labels for the test listings are written before any agent runs on them.
 3. Real ad text never goes on GitHub. `data/inbox`, `data/dev`, `data/test` and `data/private` are git-ignored until listings are rewritten in our own words.
 4. API keys live in `.env` only.
-
-## Labelling (Day 2)
-
-Label all 30 test listings **before any agent runs on them**, and both label the same 10 without looking at each other's answers (`vero labels` reports agreement for the evidence brief). `vero label` shows the ad, the rent facts and the strongest verdict the rules allow, then asks for:
-
-- **Rent verdict:** `fair`, `a_bit_high`, `high`, `low` or `no_verdict`. The rules (VERO's own): under 5 like-for-like ads, no verdict; up to 3% above the middle is fair; `high` needs 8+ ads and more than 8% above; `low` needs 8+ ads and more than 8% below. Override the suggestion when the ad shows the comparison is wrong (a "1-bed" that is really a studio, rooms in a share house).
-- **Claims:** copy each checkable claim word for word, mark it `true`, `false` or `cant_tell`, and say how you checked (Google Maps walking route, Street View, council map).
-
-Labels are saved to `data/labels/<id>.<name>.json`.
-
-## Open questions
 
 ## Similar ads (Microburbs)
 
@@ -88,8 +77,22 @@ Label all 30 test listings **before any agent runs on them**, and both label the
 
 Labels are saved to `data/labels/<id>.<name>.json`.
 
-## Open questions
+## The agents (Day 3)
 
-- **The model.** Default `claude-sonnet-5-5` for both systems; the same model must run the team and the baseline.
+`vero check L05` runs the team on one listing and prints each step as it happens. `vero check L05 --single` runs the baseline. `vero compare L05` runs both and shows where they differ. Every run is saved to `runs/` and `vero replay` plays it back with no key.
+
+| Step | Who | What |
+|---|---|---|
+| 1 | Tools (code) | Walk times, late-night areas, street trees, building work, similar ads. Run before the clock starts, so timings measure the agents only |
+| 2 | Rent agent | Verdict and one sentence why. Also says if the ad isn't a normal lease (rooms in a share house, furnished, a studio sold as a 1-bed) |
+| 3 | Claims agent | Copies each checkable selling point word for word and judges it against the evidence |
+| 4 | Reviewer (code) | R2 to R4 and R6: the rent verdict ends as exactly what the rules allow. R1: a claim with no data source is cut, and one citing no evidence with data becomes can't tell |
+| 5 | Reviewer (model) | Checks each remaining true/false claim against its evidence: approve, downgrade, or send back to the claims agent once with what to fix |
+
+The baseline is one call with the same model, effort, evidence and rules text, and no reviewer. Each change the reviewer makes is logged with its rule, which is the "review changed the result" evidence for Track 1.
+
+**Model and key.** Both systems use `claude-opus-5-5` at `medium` effort (`VERO_MODEL` and `VERO_EFFORT` in `.env`), with server-side refusal fallbacks turned on. Sign in with `ant auth login`, or put `ANTHROPIC_API_KEY` in `.env`. A key in `.env` always goes to Anthropic's own API, and a shell key that isn't an Anthropic key (such as a local proxy's placeholder) is ignored.
+
+**Station walks** use OpenStreetMap's current station list (`data/stations-sydney.json`, from `scripts/fetch_stations.py`), because the Overture places file had closed and mislabelled stations (it put a "Chatswood" station in the CBD).
 
 See `DISCLOSURE.md` for what existed before the hackathon.

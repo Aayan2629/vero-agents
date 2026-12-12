@@ -22,7 +22,8 @@ VERO came 3rd at the Microburbs Hackathon. Before 11 December 2026 it already ha
 | --- | --- | --- |
 | Similar ads | Microburbs API, hackathon key (City of Sydney only), snapshot to 30 Oct 2026 | Microburbs hackathon terms; ads are saved with each listing, the key is not shared |
 | Agreed rents | NSW Fair Trading rental bond lodgements | CC BY |
-| Places | Overture Maps, release 2026-10-21 | CDLA Permissive 2.0, includes OpenStreetMap (ODbL) |
+| Places | Overture Maps, release 2026-10-21 (supermarkets, gyms, venues) | CDLA Permissive 2.0, includes OpenStreetMap (ODbL) |
+| Stations | OpenStreetMap railway stations and light rail stops, fetched 12 Dec 2026 (new in the hackathon) | ODbL |
 | Development applications | NSW Planning Portal Online DA data, City of Sydney and Waverley (`scripts/fetch_das.py`) | Open data |
 | Late night trading areas, street trees | City of Sydney open data (Sydney DCP 2012 late night trading map, street tree inventory) | City of Sydney open data |
 | Council boundaries | NSW Spatial Services administrative boundaries | CC BY |
