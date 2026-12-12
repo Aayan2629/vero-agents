@@ -13,6 +13,7 @@ from pydantic import BaseModel
 
 from . import tools
 from .data import list_listings, load_listing
+from .label_draft import DRAFTS
 from .label_prep import PHRASES, maps_link
 from .labels import ClaimLabel, Label, label_path, save_label
 from .paths import ROOT
@@ -55,7 +56,8 @@ def listing(lid: str, by: str = "aayan"):
             "ad_text": l.ad_text, "source_url": l.source_url, "facts": f,
             "agreed_median": agreed.value["median"] if agreed.ok else None,
             "map": maps_link(l.lat, l.lng, "", l.suburb), "suburb": l.suburb, "lat": l.lat, "lng": l.lng,
-            "phrases": _phrases().get(l.id, []), "existing": existing}
+            "phrases": _phrases().get(l.id, []), "existing": existing,
+            "drafts": (json.loads(DRAFTS.read_text()) if DRAFTS.exists() else {}).get(l.id, {})}
 
 
 class Answer(BaseModel):
@@ -70,6 +72,7 @@ class Submit(BaseModel):
     rent_basis: str
     answers: list[Answer]
     notes: str = ""
+    from_drafts: bool = False
 
 
 @app.post("/api/listing/{lid}")
@@ -86,5 +89,6 @@ def save(lid: str, s: Submit):
             raise HTTPException(400, f"Not in the ad word for word: {a.quote}")
         claims.append(ClaimLabel(quote=a.quote, truth=a.truth, how=a.how or "Google Maps check"))
     path = save_label(Label(id=l.id, by=s.by.strip().lower(), rent_verdict=s.rent_verdict, rent_basis=s.rent_basis,
-                            claims=claims, notes=s.notes + " · labelled on the web page (phrases pre-picked by the model)"))
+                            claims=claims, notes=s.notes + " · labelled on the web page (phrases pre-picked by the model)"
+                            + (" · answers pre-filled by Claude from OpenStreetMap walk times using aayan's rules, then reviewed and saved by the labeller" if s.from_drafts else "")))
     return {"saved": path.name, "claims": len(claims)}

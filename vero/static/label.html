@@ -49,24 +49,25 @@ async function loadList(){all=await (await fetch(`/api/listings?by=${BY}`)).json
 async function open_(id){cur=await (await fetch(`/api/listing/${id}?by=${BY}`)).json();answers={};
  const ex=cur.existing;if(ex){for(const c of ex.claims)answers[c.quote]={truth:c.truth,how:c.how}}
  for(const p of cur.phrases)if(ex&&!answers[p.quote])answers[p.quote]={truth:"skip",how:""};
+ cur._draft=false;if(!ex&&cur.drafts){for(const [q,d] of Object.entries(cur.drafts)){answers[q]={...d,draft:true};cur._draft=true}}
  render();loadList();window.scrollTo(0,0)}
 function verdictLabel(v){return v.replace("_"," ")}
 function render(){const f=cur.facts, ex=cur.existing;
  const facts=`${f.n} like-for-like ads${f.median?` · middle $${f.median}/wk · this ad ${f.gap_pct>0?"+":""}${f.gap_pct}%`:""}${cur.agreed_median?` · agreed rents $${cur.agreed_median} (guide only)`:""}`;
  const phrases=[...cur.phrases.map(p=>({...p})),...Object.keys(answers).filter(q=>!cur.phrases.some(p=>p.quote===q)).map(q=>({quote:q,place:"",maps:cur.map,custom:true}))];
  $("#main").innerHTML=`<h2>${cur.id} · ${esc(cur.home)}</h2><div class="meta">$${cur.rent}/wk${cur.source_url?` · <a href="${cur.source_url}" target="_blank">ad</a>`:""} · <a href="${cur.map}" target="_blank">home on Google Maps</a></div>
- <div class="card"><h3>Rent</h3><div class="rent"><label>Verdict <select id="verdict">${VERDICTS.map(v=>`<option value="${v}" ${(ex?ex.rent_verdict:f.rules_allow)===v?"selected":""}>${verdictLabel(v)}</option>`).join("")}</select></label>
+ ${cur._draft?`<div class="card" style="border-color:var(--gold)"><b>Draft answers filled in.</b> <span class="hint">Click each walking route to check. Change anything wrong, then Save. Saving means you checked them.</span></div>`:""}<div class="card"><h3>Rent</h3><div class="rent"><label>Verdict <select id="verdict">${VERDICTS.map(v=>`<option value="${v}" ${(ex?ex.rent_verdict:f.rules_allow)===v?"selected":""}>${verdictLabel(v)}</option>`).join("")}</select></label>
  <span class="facts">${facts} · rules allow <b>${verdictLabel(f.rules_allow)}</b></span></div>
  <div class="hint" style="margin-top:8px">Keep the rules' answer unless the ad itself is odd: a "1-bed" that's really a studio, rooms in a share house, furnished or short stay → no verdict.</div></div>
  <div class="card"><h3>Selling points · ${phrases.length}</h3>
  <div class="hint" style="margin-bottom:6px">Open the walking route, read the minutes, then click. "Moments"/"stroll" ≈ 5 min or less · "walk to"/"close to" ≈ 15 min or less · vague words (vibrant, quiet) → Can't tell · not about the location → Not a claim.</div>
  ${phrases.map((p,i)=>{const a=answers[p.quote]||{};return `<div class="row ${a.truth==="skip"?"skip":""}"><div><div class="q">“${esc(p.quote)}”${p.place?`<span class="pl">${esc(p.place)}</span>`:""}</div>
- <div class="tools"><a href="${p.maps||cur.map}" target="_blank">${p.place?"Walking route ↗":"Map ↗"}</a>${p.place?`<input type="number" min="0" placeholder="min" value="${a.min??""}" oninput="setMin(${i},this.value)">`:""}</div></div>
+ ${a.draft?`<div class="hint" style="margin-top:3px">🟡 Draft: ${esc(a.how)} · check it and change the answer if it's wrong</div>`:""}<div class="tools"><a href="${p.maps||cur.map}" target="_blank">${p.place?"Walking route ↗":"Map ↗"}</a>${p.place?`<input type="number" min="0" placeholder="min" value="${a.min??""}" oninput="setMin(${i},this.value)">`:""}</div></div>
  <div class="btns">${[["true","True"],["false","False"],["cant_tell","Can't tell"],["skip","Not a claim"]].map(([v,t])=>`<button class="b ${v} ${a.truth===v?"sel":""}" onclick="pick(${i},'${v}')">${t}</button>`).join("")}</div></div>`}).join("")}
  <div class="add"><input type="text" id="custom" placeholder="Missed one? Paste words from the ad"><button class="b" onclick="addCustom()">Add</button></div><div id="cwarn" class="hint warn"></div></div>
  <div class="card"><details><summary>Full ad text</summary><pre>${esc(cur.ad_text)}</pre></details></div>`;
  cur._rows=phrases;update()}
-function pick(i,v){const p=cur._rows[i];answers[p.quote]={...(answers[p.quote]||{}),truth:v};render()}
+function pick(i,v){const p=cur._rows[i];answers[p.quote]={...(answers[p.quote]||{}),truth:v,draft:false};render()}
 function setMin(i,v){const p=cur._rows[i];answers[p.quote]={...(answers[p.quote]||{}),min:v};}
 function addCustom(){const q=$("#custom").value.trim();const ad=cur.ad_text.toLowerCase().replace(/\s+/g," ");
  if(!q)return;if(!ad.includes(q.toLowerCase().replace(/\s+/g," "))){$("#cwarn").textContent="Those exact words aren't in the ad.";return}
@@ -75,7 +76,7 @@ function update(){const open=cur._rows.filter(p=>!(answers[p.quote]||{}).truth).
  $("#save").disabled=open>0;$("#left").textContent=open?`${open} still to answer`:"All answered";$("#msg").textContent=""}
 $("#save").onclick=async()=>{const body={by:BY,rent_verdict:$("#verdict").value,
  rent_basis:`${cur.facts.n} like-for-like ads${cur.facts.median?`, gap ${cur.facts.gap_pct}%`:""}`,
- answers:cur._rows.map(p=>{const a=answers[p.quote]||{};return{quote:p.quote,truth:a.truth,how:a.min?`Google Maps walk to ${p.place}: ${a.min} min`:(a.how||"Google Maps check")}})};
+ from_drafts:!!cur._draft,answers:cur._rows.map(p=>{const a=answers[p.quote]||{};return{quote:p.quote,truth:a.truth,how:a.draft?a.how:(a.min?`Google Maps walk to ${p.place}: ${a.min} min`:(a.how||"Google Maps check"))}})};
  const r=await fetch(`/api/listing/${cur.id}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
  if(!r.ok){$("#msg").textContent="Couldn't save: "+(await r.json()).detail;return}
  await loadList();const next=all.find(x=>!x.done);if(next)open_(next.id);else $("#main").innerHTML="<h2>All 30 done 🎉</h2><p class='hint'>Close this page and tell Claude.</p>"}
