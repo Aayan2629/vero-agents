@@ -62,14 +62,14 @@ def client():
     if _client is None:
         env, b = _env(), backend()
         if b == "anthropic" and env.get("ANTHROPIC_API_KEY"):
-            _client = anthropic.Anthropic(api_key=env["ANTHROPIC_API_KEY"], base_url="https://api.anthropic.com")
+            _client = anthropic.Anthropic(api_key=env["ANTHROPIC_API_KEY"], base_url="https://api.anthropic.com", timeout=300)
         elif b == "azure-claude":
             resource = env["AZURE_FOUNDRY_ENDPOINT"].split("//")[-1].split(".")[0]
-            _client = anthropic.AnthropicFoundry(api_key=env["AZURE_FOUNDRY_KEY"], resource=resource)
+            _client = anthropic.AnthropicFoundry(api_key=env["AZURE_FOUNDRY_KEY"], resource=resource, timeout=300)
         elif b == "azure-openai":
             from openai import OpenAI
             _client = OpenAI(base_url=env["AZURE_FOUNDRY_ENDPOINT"].rstrip("/") + "/openai/v1/",
-                             api_key=env["AZURE_FOUNDRY_KEY"], max_retries=3)
+                             api_key=env["AZURE_FOUNDRY_KEY"], max_retries=3, timeout=120)
         else:
             # A shell key that isn't an Anthropic key (e.g. a local proxy's placeholder) would shadow the sign-in.
             if not os.environ.get("ANTHROPIC_API_KEY", "").startswith("sk-ant-"):

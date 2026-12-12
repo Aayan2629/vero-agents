@@ -119,3 +119,28 @@ def summary(rows: dict) -> dict:
             "reviewer_changes_per_listing": mean(r.get("reviewer_changes", 0) for r in rs) if rs else 0,
         }
     return out
+
+
+def breakdown(split: str = "test", by: str = "aayan") -> dict:
+    """What the reviewer did, by rule, and whether each change agreed with the label. Numbers only."""
+    labels = {k: v[by] for k, v in all_labels().items() if by in v}
+    rules, verdicts = Counter(), Counter()
+    for f in sorted((EVAL / split).glob("*-team-*.report.json")):
+        lid = f.name.split("-")[0]
+        if lid not in labels:
+            continue
+        report = json.loads(f.read_text())
+        trace = f.with_name(f.name.replace(".report.json", ".jsonl"))
+        if trace.exists():
+            for e in load(trace):
+                if e["agent"] == "reviewer" and e["action"] in ("downgrade", "cut", "send_back", "change"):
+                    rules[f"{e['action']} {e.get('rule') or ''}".strip()] += 1
+        for lab in labels[lid].claims:
+            got = match(lab.quote, report["claims"])
+            if not got or got.get("status_before") == got["status"] and got["status"] != "cut":
+                continue
+            # a claim the reviewer changed or cut: was the final answer closer to the label?
+            before, after = got.get("status_before"), "cant_tell" if got["status"] == "cut" else got["status"]
+            verdicts["helped" if after == lab.truth and before != lab.truth else
+                     "hurt" if before == lab.truth and after != lab.truth else "no difference"] += 1
+    return {"reviewer_actions": dict(rules.most_common()), "changed_claims_vs_label": dict(verdicts)}

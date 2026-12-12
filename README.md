@@ -7,6 +7,10 @@ Built for Track 1 (multi-agent systems) of the Next Genius × Elitico End-of-Yea
 - **Claims agent** turns selling points ("2 min to the station") into checks and runs them.
 - **Reviewer agent** enforces the evidence rules and can send work back once.
 
+**Evidence brief:** [`docs/EVIDENCE.md`](docs/EVIDENCE.md) · **Handoff diagram:**
+
+![Handoff diagram](docs/handoff-diagram.svg)
+
 ## Try it
 
 ```bash

@@ -32,5 +32,20 @@
   "tokens_per_listing": 7458.155555555555,
   "seconds_per_listing": 23.325555555555557,
   "reviewer_changes_per_listing": 2.8222222222222224
+ },
+ "team_breakdown": {
+  "reviewer_actions": {
+   "cut R1": 178,
+   "downgrade R1": 60,
+   "send_back R1": 9,
+   "change R1": 5,
+   "send_back R9": 1,
+   "send_back R8": 1
+  },
+  "changed_claims_vs_label": {
+   "hurt": 16,
+   "no difference": 117,
+   "helped": 7
+  }
  }
 }

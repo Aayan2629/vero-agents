@@ -544,7 +544,9 @@ def results(set: str = typer.Option("test", help="dev or test")):
     console.print(f"[grey62]{s.get('team', {}).get('runs', 0)} team runs, {s.get('single', {}).get('runs', 0)} single runs · "
                   "same model, effort, evidence and rules for both[/]")
     RESULTS.mkdir(exist_ok=True)
-    (RESULTS / f"summary-{set}.json").write_text(_json.dumps(s, indent=1))
+    from .score import breakdown
+    s_out = s | {"team_breakdown": breakdown(set)}
+    (RESULTS / f"summary-{set}.json").write_text(_json.dumps(s_out, indent=1))
     console.print(f"Saved results/summary-{set}.json")
 
 
