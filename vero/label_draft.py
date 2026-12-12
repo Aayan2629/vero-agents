@@ -62,3 +62,35 @@ def draft_all(by: str = "aayan", on_done=None) -> dict:
         if on_done:
             on_done(l.id, drafts[l.id])
     return drafts
+
+
+KIND_WORDS = [("station", r"station|train|metro|light rail|transport|bus"),
+              ("supermarket", r"coles|woolworths|aldi|supermarket|shop|grocer|village|mall|centre"),
+              ("gym", r"gym|fitness"),
+              ("venue", r"cafe|café|bar|restaurant|dining|pub|eat|food|nightlife")]
+
+
+def add_nearest_minutes(by: str = "aayan") -> int:
+    """Give every draft row a walking time: for vague phrases, to the nearest place of that kind (info only)."""
+    from .data import load_listing
+    from .tools.maps import walk_time
+    drafts = json.loads(DRAFTS.read_text())
+    added = 0
+    for lid, rows in drafts.items():
+        _, l = load_listing(lid)
+        for q, d in rows.items():
+            if "min" in d or d["truth"] == "skip":
+                continue
+            kind = next((k for k, rx in KIND_WORDS if re.search(rx, q.lower())), None)
+            if "nothing to measure" in d["how"] or "nearest" in d["how"]:
+                continue
+            if not kind:
+                d["how"] += " · nothing to measure: search it on Google Maps if you want"
+                continue
+            r = walk_time(l.lat, l.lng, kind)
+            if r.ok:
+                d["min"] = r.value["minutes"]
+                d["how"] += f" · nearest {kind.replace('venue', 'cafe/bar')}: {r.value['name']}, {r.value['minutes']} min"
+                added += 1
+    DRAFTS.write_text(json.dumps(drafts, indent=1, ensure_ascii=False))
+    return added

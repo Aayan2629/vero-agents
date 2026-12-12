@@ -47,7 +47,7 @@ async function loadList(){all=await (await fetch(`/api/listings?by=${BY}`)).json
  const done=all.filter(x=>x.done).length;$("#prog").style.width=(100*done/all.length)+"%";$("#count").textContent=`${done} of ${all.length} done`;
  $("#list").innerHTML=all.map(x=>`<div class="li ${cur&&cur.id===x.id?"on":""}" onclick="open_('${x.id}')"><span>${x.id} <small>${esc(x.home)}</small></span>${x.done?'<span class="ok">✓</span>':""}</div>`).join("");}
 async function open_(id){cur=await (await fetch(`/api/listing/${id}?by=${BY}`)).json();answers={};
- const ex=cur.existing;if(ex){for(const c of ex.claims)answers[c.quote]={truth:c.truth,how:c.how}}
+ const ex=cur.existing;if(ex){for(const c of ex.claims){const d=(cur.drafts||{})[c.quote]||{};answers[c.quote]={truth:c.truth,how:c.how,min:d.min,note:d.how}}}
  for(const p of cur.phrases)if(ex&&!answers[p.quote])answers[p.quote]={truth:"skip",how:""};
  cur._draft=false;if(!ex&&cur.drafts){for(const [q,d] of Object.entries(cur.drafts)){answers[q]={...d,draft:true};cur._draft=true}}
  render();loadList();window.scrollTo(0,0)}
@@ -62,7 +62,7 @@ function render(){const f=cur.facts, ex=cur.existing;
  <div class="card"><h3>Selling points · ${phrases.length}</h3>
  <div class="hint" style="margin-bottom:6px">Open the walking route, read the minutes, then click. "Moments"/"stroll" ≈ 5 min or less · "walk to"/"close to" ≈ 15 min or less · vague words (vibrant, quiet) → Can't tell · not about the location → Not a claim.</div>
  ${phrases.map((p,i)=>{const a=answers[p.quote]||{};return `<div class="row ${a.truth==="skip"?"skip":""}"><div><div class="q">“${esc(p.quote)}”${p.place?`<span class="pl">${esc(p.place)}</span>`:""}</div>
- ${a.draft?`<div class="hint" style="margin-top:3px">🟡 Draft: ${esc(a.how)} · check it and change the answer if it's wrong</div>`:""}<div class="tools"><a href="${p.maps||cur.map}" target="_blank">${p.place?"Walking route ↗":"Map ↗"}</a>${p.place?`<input type="number" min="0" placeholder="min" value="${a.min??""}" oninput="setMin(${i},this.value)">`:""}</div></div>
+ ${a.draft?`<div class="hint" style="margin-top:3px">🟡 Draft: ${esc(a.how)} · check it and change the answer if it's wrong</div>`:(a.note||a.how)?`<div class="hint" style="margin-top:3px">${a.min!=null?`<b>🚶 ${a.min} min</b> · `:""}${esc(a.note||a.how)}</div>`:""}<div class="tools"><a href="${p.maps||cur.map}" target="_blank">${p.place?"Walking route ↗":"Map ↗"}</a>${(p.place||a.min!=null)?`<input type="number" min="0" placeholder="min" value="${a.min??""}" oninput="setMin(${i},this.value)">`:""}</div></div>
  <div class="btns">${[["true","True"],["false","False"],["cant_tell","Can't tell"],["skip","Not a claim"]].map(([v,t])=>`<button class="b ${v} ${a.truth===v?"sel":""}" onclick="pick(${i},'${v}')">${t}</button>`).join("")}</div></div>`}).join("")}
  <div class="add"><input type="text" id="custom" placeholder="Missed one? Paste words from the ad"><button class="b" onclick="addCustom()">Add</button></div><div id="cwarn" class="hint warn"></div></div>
  <div class="card"><details><summary>Full ad text</summary><pre>${esc(cur.ad_text)}</pre></details></div>`;
